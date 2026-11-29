@@ -31,60 +31,6 @@ The crate depends on `fancy-regex` and can be embedded in Rust applications. It 
 
 These are the original language and implementation references for compatibility work. This repository provides an independent Rust implementation.
 
-## Original language references
-
-- [Potigol language documentation](https://potigol.github.io/docs/)
-- [Upstream Potigol interpreter](https://github.com/potigol/potigol)
-- [Documentation source repository](https://github.com/potigol/docs)
-
-These are the original language and implementation references for compatibility work. This repository provides an independent Rust implementation.
-
-## Source example
-
-```poti
-escreva "Olá, Potigol!"
-```
-
-## Use
-
-Clone this repository and add the crate to a Rust application with a Git dependency pinned to commit `ab2c74af7cec16f5dd2a5bff2391a01f0b61001f` (in the application's `Cargo.toml`):
-
-```toml
-[dependencies]
-potoo-potigol-interpreter = { git = "https://github.com/diegopn/potoo-potigol-interpreter.git", rev = "ab2c74af7cec16f5dd2a5bff2391a01f0b61001f" }
-```
-
-Implement `RuntimeIo` to provide input and output, then call `execute`:
-
-```rust
-use potoo_potigol_interpreter::{InputPrompt, RuntimeIo, execute};
-
-struct Console;
-
-impl RuntimeIo for Console {
-    fn write(&mut self, text: &str) {
-        print!("{text}");
-    }
-
-    fn read_line(&mut self, _prompt: &InputPrompt) -> Result<String, String> {
-        let mut input = String::new();
-        std::io::stdin()
-            .read_line(&mut input)
-            .map_err(|error| error.to_string())?;
-        Ok(input.trim_end_matches(['\r', '\n']).to_owned())
-    }
-}
-
-fn main() -> Result<(), Vec<potoo_potigol_interpreter::Diagnostic>> {
-    execute(
-        "nome = leia_texto\nescreva \"Olá, {nome}!\"",
-        &mut Console,
-    )
-}
-```
-
-Call `parse` when a host needs to inspect the public syntax tree without executing the program. `check` exposes static type checking. `execute_with_options` accepts per-run resource limits.
-
 ## Supported language features
 
 - Type inference, typed declarations and parameters, primitive values, lists, mutable lists, tuples, and user-defined types
@@ -103,17 +49,27 @@ By default, one execution is limited to 1,000,000 steps, 1 MiB of output, 1 MiB 
 
 The collection byte limit estimates cumulative payload allocation; it is not a strict live-heap ceiling. This interpreter runs in the host process and is not an operating-system sandbox. Hosts running untrusted source should apply appropriate process isolation.
 
+## Source example
+
+```poti
+escreva "Olá, Potigol!"
+```
+
 ## Development
 
-Run these commands from the repository root:
+Use Rust 1.93 or later for local development. Run these commands from the repository root:
 
 ```sh
 cargo fmt --all -- --check
-cargo check
-cargo test
+cargo check --locked
+cargo test --locked --all-targets
 ```
 
 The conformance tests cover representative examples from Potigol documentation and release notes.
+
+## License
+
+This project is licensed under [GPL-3.0-or-later](LICENSE).
 
 ## Support
 
@@ -205,7 +161,6 @@ potoo-potigol example.poti
 
 On macOS, add the `export PATH="$HOME/.local/bin:$PATH"` line to `~/.zprofile` to keep the command available in future sessions.
 
-
 ## Install from source
 
 With Rust 1.93 or later and network access, Cargo can install the command directly from its tagged source:
@@ -216,12 +171,43 @@ cargo install --git https://github.com/diegopn/potoo-potigol-interpreter.git --t
 
 ## Use as a Rust library
 
+Clone this repository and add the crate to a Rust application with a Git dependency pinned to commit `ab2c74af7cec16f5dd2a5bff2391a01f0b61001f` (in the application's `Cargo.toml`):
+
 ```toml
 [dependencies]
 potoo-potigol-interpreter = { git = "https://github.com/diegopn/potoo-potigol-interpreter.git", rev = "ab2c74af7cec16f5dd2a5bff2391a01f0b61001f" }
 ```
 
-The library API lets Rust applications provide their own `RuntimeIo` implementation.
+Implement `RuntimeIo` to provide input and output, then call `execute`:
+
+```rust
+use potoo_potigol_interpreter::{InputPrompt, RuntimeIo, execute};
+
+struct Console;
+
+impl RuntimeIo for Console {
+    fn write(&mut self, text: &str) {
+        print!("{text}");
+    }
+
+    fn read_line(&mut self, _prompt: &InputPrompt) -> Result<String, String> {
+        let mut input = String::new();
+        std::io::stdin()
+            .read_line(&mut input)
+            .map_err(|error| error.to_string())?;
+        Ok(input.trim_end_matches(['\r', '\n']).to_owned())
+    }
+}
+
+fn main() -> Result<(), Vec<potoo_potigol_interpreter::Diagnostic>> {
+    execute(
+        "nome = leia_texto\nescreva \"Olá, {nome}!\"",
+        &mut Console,
+    )
+}
+```
+
+Call `parse` when a host needs to inspect the public syntax tree without executing the program. `check` exposes static type checking. `execute_with_options` accepts per-run resource limits.
 
 ## DOI and citation
 
