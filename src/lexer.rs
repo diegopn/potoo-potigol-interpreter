@@ -22,8 +22,8 @@ pub enum TokenKind {
     Eof,
 }
 
-struct Scanner {
-    characters: Vec<char>,
+struct Scanner<'a> {
+    source: &'a str,
     index: usize,
     line: usize,
     column: usize,
@@ -31,10 +31,10 @@ struct Scanner {
     tokens: Vec<Token>,
 }
 
-impl Scanner {
-    fn new(source: &str) -> Self {
+impl<'a> Scanner<'a> {
+    fn new(source: &'a str) -> Self {
         Self {
-            characters: source.chars().collect(),
+            source,
             index: 0,
             line: 1,
             column: 1,
@@ -441,19 +441,17 @@ impl Scanner {
     }
 
     fn matches(&self, text: &str) -> bool {
-        text.chars()
-            .enumerate()
-            .all(|(offset, character)| self.peek(offset) == Some(character))
+        self.source
+            .get(self.index..)
+            .is_some_and(|remaining| remaining.starts_with(text))
     }
 
     fn current(&self) -> Option<char> {
-        self.characters.get(self.index).copied()
+        self.source.get(self.index..)?.chars().next()
     }
 
     fn peek(&self, distance: usize) -> Option<char> {
-        self.characters
-            .get(self.index.saturating_add(distance))
-            .copied()
+        self.source.get(self.index..)?.chars().nth(distance)
     }
 
     fn location(&self) -> SourceLocation {
@@ -466,12 +464,12 @@ impl Scanner {
 
     fn advance(&mut self) -> Option<char> {
         let character = self.current()?;
-        self.index += 1;
+        self.index += character.len_utf8();
         self.byte_offset += character.len_utf8();
         match character {
             '\r' => {
                 if self.current() == Some('\n') {
-                    self.index += 1;
+                    self.index += '\n'.len_utf8();
                     self.byte_offset += 1;
                 }
                 self.line += 1;
@@ -492,7 +490,7 @@ impl Scanner {
 
     fn advance_raw(&mut self) -> Option<char> {
         let character = self.current()?;
-        self.index += 1;
+        self.index += character.len_utf8();
         self.byte_offset += character.len_utf8();
         match character {
             '\r' if self.current() == Some('\n') => self.column += 1,
@@ -509,6 +507,27 @@ impl Scanner {
 /// Converts Potigol source into tokens with one-based source locations.
 pub fn lex(source: &str) -> Result<Vec<Token>, Vec<Diagnostic>> {
     Scanner::new(source).scan()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{TokenKind, lex};
+
+    #[test]
+    fn unicode_cursor_preserves_scalar_columns_and_byte_offsets() {
+        let tokens = lex("\"ação\"").expect("the source should tokenize");
+        let string = &tokens[0];
+
+        assert!(matches!(&string.kind, TokenKind::String(text) if text == "ação"));
+        assert_eq!(
+            (
+                string.span.start.column,
+                string.span.end.column,
+                string.span.end.byte_offset
+            ),
+            (1, 7, 8)
+        );
+    }
 }
 
 fn is_identifier_start(character: char) -> bool {
