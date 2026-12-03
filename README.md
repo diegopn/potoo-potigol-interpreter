@@ -19,7 +19,16 @@
   <img alt="CLI" src="https://img.shields.io/badge/CLI-6A4C93?style=for-the-badge">
 </p>
 
-Originally developed as part of the Potoo IDE project, this interpreter is an independent Rust software package intended to be distributed separately from the IDE. It can be embedded as a library in other Rust projects or run as a standalone command-line tool on Linux, macOS, and Windows.
+Explore the documented Potigol language core with a native Rust interpreter and host API.
+
+**Key features**
+
+- Use inferred and declared types, functions, closures, recursion, and lambdas.
+- Work with lists, mutable collections, tuples, user types, and pattern matching.
+- Write comprehensions and higher-order list operations with formatted input/output.
+- Use source-located diagnostics, cancellation, execution limits, and debugger events.
+- Connect Jerimum graphics, audio, input, window, and file services through the host.
+
 
 The crate depends on `fancy-regex` and can be embedded in Rust applications. It does not run or bundle the official Scala/JVM interpreter.
 
