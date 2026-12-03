@@ -19,7 +19,16 @@
   <img alt="CLI" src="https://img.shields.io/badge/CLI-6A4C93?style=for-the-badge">
 </p>
 
-Originally developed as part of the Potoo IDE project, this interpreter is an independent Rust software package intended to be distributed separately from the IDE. It can be embedded as a library in other Rust projects or run as a standalone command-line tool on Linux, macOS, and Windows.
+Explore the documented Potigol language core with a native Rust interpreter and host API.
+
+**Key features**
+
+- Use inferred and declared types, functions, closures, recursion, and lambdas.
+- Work with lists, mutable collections, tuples, user types, and pattern matching.
+- Write comprehensions and higher-order list operations with formatted input/output.
+- Use source-located diagnostics, cancellation, execution limits, and debugger events.
+- Connect Jerimum graphics, audio, input, window, and file services through the host.
+
 
 The crate depends on `fancy-regex` and can be embedded in Rust applications. It does not run or bundle the official Scala/JVM interpreter.
 
@@ -66,25 +75,6 @@ cargo test --locked --all-targets
 ```
 
 The conformance tests cover representative examples from Potigol documentation and release notes.
-
-## License
-
-This project is licensed under [GPL-3.0-or-later](LICENSE).
-
-## Support
-
-If this interpreter is useful in your work, you can support its continued development:
-
-<p align="left">
-  <a href="https://github.com/sponsors/diegopn"><img alt="Become a sponsor" src="https://img.shields.io/badge/Become_a_sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white"></a>
-</p>
-
-## Project policies
-
-- [Code of conduct](CODE_OF_CONDUCT.md)
-- [Contributing](CONTRIBUTING.md)
-- [Security policy](SECURITY.md)
-- [GPL-3.0-or-later license](LICENSE)
 
 ## Standalone command-line runner
 
@@ -208,6 +198,24 @@ fn main() -> Result<(), Vec<potoo_potigol_interpreter::Diagnostic>> {
 ```
 
 Call `parse` when a host needs to inspect the public syntax tree without executing the program. `check` exposes static type checking. `execute_with_options` accepts per-run resource limits.
+
+## License
+
+This project is licensed under [GPL-3.0-or-later](LICENSE).
+
+## Support
+
+If this interpreter is useful in your work, you can support its continued development:
+
+<p align="left">
+  <a href="https://github.com/sponsors/diegopn"><img alt="Become a sponsor" src="https://img.shields.io/badge/Become_a_sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white"></a>
+</p>
+
+## Project policies
+
+- [Code of Conduct](CODE_OF_CONDUCT.md)
+- [Contributing](CONTRIBUTING.md)
+- [Security Policy](SECURITY.md)
 
 ## DOI and citation
 
