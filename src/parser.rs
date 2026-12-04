@@ -1594,33 +1594,47 @@ impl Parser {
         raw: &str,
         token_span: SourceSpan,
     ) -> Result<Vec<StringPart>, Vec<Diagnostic>> {
-        let chars: Vec<char> = raw.chars().collect();
         let mut parts = Vec::new();
         let mut text = String::new();
-        let mut index = 0usize;
-        while index < chars.len() {
-            if chars[index] == '\\' {
-                text.push(chars[index + 1]);
-                index += 2;
+        let mut byte = 0usize;
+        while byte < raw.len() {
+            let character = raw[byte..]
+                .chars()
+                .next()
+                .expect("byte offset must point to a character boundary");
+            if character == '\\' {
+                let escaped_at = byte + character.len_utf8();
+                let escaped = raw[escaped_at..]
+                    .chars()
+                    .next()
+                    .expect("validated string escape has a following character");
+                text.push(escaped);
+                byte = escaped_at + escaped.len_utf8();
                 continue;
             }
-            if chars[index] != '{' {
-                text.push(chars[index]);
-                index += 1;
+            if character != '{' {
+                text.push(character);
+                byte += character.len_utf8();
                 continue;
             }
             if !text.is_empty() {
                 parts.push(StringPart::Text(std::mem::take(&mut text)));
             }
-            let expression_start = index + 1;
-            index += 1;
+            let expression_start = byte + character.len_utf8();
+            byte = expression_start;
             let mut depth = 1usize;
             let mut quote = None;
-            while index < chars.len() && depth > 0 {
-                let character = chars[index];
+            while byte < raw.len() && depth > 0 {
+                let character = raw[byte..]
+                    .chars()
+                    .next()
+                    .expect("byte offset must point to a character boundary");
                 if let Some(delimiter) = quote {
                     if character == '\\' {
-                        index += 2;
+                        byte += character.len_utf8();
+                        if let Some(escaped) = raw[byte..].chars().next() {
+                            byte += escaped.len_utf8();
+                        }
                         continue;
                     } else if character == delimiter {
                         quote = None;
@@ -1629,8 +1643,12 @@ impl Parser {
                     match character {
                         '"' | '\'' => quote = Some(character),
                         '#' => {
-                            while index < chars.len() && chars[index] != '\n' {
-                                index += 1;
+                            while byte < raw.len() && raw[byte..].chars().next() != Some('\n') {
+                                let comment_character = raw[byte..]
+                                    .chars()
+                                    .next()
+                                    .expect("comment offset must point to a character");
+                                byte += comment_character.len_utf8();
                             }
                             continue;
                         }
@@ -1639,16 +1657,16 @@ impl Parser {
                         _ => {}
                     }
                 }
-                index += 1;
+                byte += character.len_utf8();
             }
             if depth != 0 {
                 return Err(vec![
                     self.error_at("interpolação não terminada", token_span),
                 ]);
             }
-            let expression_end = index - 1;
-            let embedded: String = chars[expression_start..expression_end].iter().collect();
-            let base = string_content_location(token_span.start, 1, &chars[..expression_start]);
+            let expression_end = byte - 1;
+            let embedded = raw[expression_start..expression_end].to_owned();
+            let base = string_content_location(token_span.start, 1, &raw[..expression_start]);
             let expression = self.parse_embedded_expression(&embedded, base)?;
             parts.push(StringPart::Expression(expression));
         }
@@ -2207,16 +2225,16 @@ fn is_reserved_keyword(word: &str) -> bool {
 fn string_content_location(
     opening_quote: SourceLocation,
     quote_count: usize,
-    prefix: &[char],
+    prefix: &str,
 ) -> SourceLocation {
     let mut location = SourceLocation {
         line: opening_quote.line,
         column: opening_quote.column + quote_count,
         byte_offset: opening_quote.byte_offset + quote_count,
     };
-    for character in prefix {
+    for character in prefix.chars() {
         location.byte_offset += character.len_utf8();
-        if *character == '\n' {
+        if character == '\n' {
             location.line += 1;
             location.column = 1;
         } else {
