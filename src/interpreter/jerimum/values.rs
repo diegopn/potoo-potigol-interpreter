@@ -1,4 +1,6 @@
-fn jerimum_object_owner(object: &JerimumObject) -> &'static str {
+use super::*;
+
+pub(in crate::interpreter) fn jerimum_object_owner(object: &JerimumObject) -> &'static str {
     match object {
         JerimumObject::Color { .. } => "JerimumType:Cor",
         JerimumObject::AwtColor { .. } => "JerimumType:AwtColor",
@@ -15,7 +17,7 @@ fn jerimum_object_owner(object: &JerimumObject) -> &'static str {
     }
 }
 
-fn white_jerimum_color() -> Value {
+pub(in crate::interpreter) fn white_jerimum_color() -> Value {
     Value::JerimumObject(Rc::new(RefCell::new(JerimumObject::Color {
         red: 255,
         green: 255,
@@ -23,7 +25,7 @@ fn white_jerimum_color() -> Value {
     })))
 }
 
-fn jerimum_color_value(value: &Value, span: SourceSpan) -> Option<i64> {
+pub(in crate::interpreter) fn jerimum_color_value(value: &Value, span: SourceSpan) -> Option<i64> {
     let Value::JerimumObject(object) = value else {
         return None;
     };
@@ -44,7 +46,7 @@ fn jerimum_color_value(value: &Value, span: SourceSpan) -> Option<i64> {
     ))
 }
 
-fn jerimum_key_code(name: &str) -> Option<i64> {
+pub(in crate::interpreter) fn jerimum_key_code(name: &str) -> Option<i64> {
     match name {
         "TECLA_ESPACO" | "TECLA_ESPAÇO" => Some(32),
         "TECLA_ENTER" => Some(10),
@@ -60,7 +62,7 @@ fn jerimum_key_code(name: &str) -> Option<i64> {
     }
 }
 
-fn value_direct_payload_bytes(value: &Value) -> usize {
+pub(in crate::interpreter) fn value_direct_payload_bytes(value: &Value) -> usize {
     match value {
         Value::BigInteger(value) | Value::Text(value) | Value::TypeName(value) => value.len(),
         Value::Option(Some(value)) => {
@@ -71,7 +73,7 @@ fn value_direct_payload_bytes(value: &Value) -> usize {
     }
 }
 
-fn value_clone_bytes(value: &Value) -> Option<usize> {
+pub(in crate::interpreter) fn value_clone_bytes(value: &Value) -> Option<usize> {
     match value {
         Value::BigInteger(value) | Value::Text(value) | Value::TypeName(value) => Some(value.len()),
         Value::Tuple(values) | Value::List(values) => values
@@ -99,7 +101,7 @@ fn value_clone_bytes(value: &Value) -> Option<usize> {
     }
 }
 
-fn value_clone_elements(value: &Value) -> Option<usize> {
+pub(in crate::interpreter) fn value_clone_elements(value: &Value) -> Option<usize> {
     match value {
         Value::Tuple(values) | Value::List(values) => {
             values.iter().try_fold(values.len(), |total, value| {
@@ -124,7 +126,7 @@ fn value_clone_elements(value: &Value) -> Option<usize> {
     }
 }
 
-fn normalize_index(index: i32, length: usize) -> Option<usize> {
+pub(in crate::interpreter) fn normalize_index(index: i32, length: usize) -> Option<usize> {
     let length = i32::try_from(length).ok()?;
     let index = if index > 0 {
         index.checked_sub(1)?
@@ -138,7 +140,7 @@ fn normalize_index(index: i32, length: usize) -> Option<usize> {
         .filter(|index| *index < length as usize)
 }
 
-fn tuple_member_index(name: &str) -> Option<usize> {
+pub(in crate::interpreter) fn tuple_member_index(name: &str) -> Option<usize> {
     match name {
         "primeiro" => Some(0),
         "segundo" => Some(1),
@@ -154,7 +156,7 @@ fn tuple_member_index(name: &str) -> Option<usize> {
     }
 }
 
-fn numeric_f64(value: &Value) -> Option<f64> {
+pub(in crate::interpreter) fn numeric_f64(value: &Value) -> Option<f64> {
     match value {
         Value::Integer(value) => Some(*value as f64),
         Value::Real(value) => Some(*value),
@@ -164,14 +166,14 @@ fn numeric_f64(value: &Value) -> Option<f64> {
     }
 }
 
-fn numericize_character(value: Value) -> Value {
+pub(in crate::interpreter) fn numericize_character(value: Value) -> Value {
     match value {
         Value::Character(character) => Value::Integer(i32::from(character)),
         value => value,
     }
 }
 
-fn runtime_needs_coercion(value: &Value, expected: &ValueType) -> bool {
+pub(in crate::interpreter) fn runtime_needs_coercion(value: &Value, expected: &ValueType) -> bool {
     match (value, expected) {
         (Value::Character(_), ValueType::Integer | ValueType::Real | ValueType::Text)
         | (Value::Integer(_), ValueType::Real | ValueType::Text)
@@ -193,7 +195,7 @@ fn runtime_needs_coercion(value: &Value, expected: &ValueType) -> bool {
     }
 }
 
-fn runtime_type_name(value: &Value) -> String {
+pub(in crate::interpreter) fn runtime_type_name(value: &Value) -> String {
     match value {
         Value::Integer(_) => "Inteiro".to_owned(),
         Value::Real(_) => "Real".to_owned(),

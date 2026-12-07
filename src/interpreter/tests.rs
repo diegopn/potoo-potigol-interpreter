@@ -1,6 +1,6 @@
 #[cfg(test)]
 mod format_value_tests {
-    use super::{format_value, value_clone_bytes, value_direct_payload_bytes};
+    use super::super::{format_value, value_clone_bytes, value_direct_payload_bytes};
     use crate::value::Value;
 
     #[test]

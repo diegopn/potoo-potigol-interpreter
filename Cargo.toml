@@ -16,3 +16,6 @@ path = "src/lib.rs"
 
 [dependencies]
 fancy-regex = "=0.16.2"
+
+[profile.release]
+strip = "symbols"

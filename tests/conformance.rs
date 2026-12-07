@@ -1032,6 +1032,28 @@ escreva "{texto.tamanho} {texto.pegue(3)} {texto.descarte(4)} {texto[1]} {texto.
 }
 
 #[test]
+fn list_size_and_emptiness_properties_avoid_copying_the_collection() {
+    let io = run(
+        r#"
+valores = para i de 1 até 3000 gere i fim
+var total := 0
+para i de 1 até 20 faça
+  total := total + valores.tamanho
+fim
+mutavel = Lista.mutável(2, 0)
+para i de 1 até 20 faça
+  total := total + mutavel.size
+fim
+escreva "{total} {valores.vazia} {mutavel.vazia}"
+"#,
+        &[],
+    )
+    .unwrap();
+
+    assert_eq!(io.output, "60040 falso falso\n");
+}
+
+#[test]
 fn official_matrix_cube_empty_list_and_tuple_features_work() {
     let source = r#"
 vazia = Lista.vazia[Inteiro]

@@ -9,9 +9,7 @@ use crate::ast::{
     Block, Expr, ExprKind, ForGenerator, ForSource, FunctionBody, FunctionDecl, MatchCase, NodeId,
     Parameter, Pattern, PatternKind, Program, Stmt, StmtKind, StringPart, TypeDecl,
 };
-use crate::bigint;
 use crate::environment::{Binding, Environment, EnvironmentRef};
-use crate::jerimum;
 use crate::value::{Callable, JerimumObject, ObjectValue, Value};
 use crate::{
     ControlAction, DataType, Diagnostic, DiagnosticKind, ExecutionEvent, ExecutionOptions,
@@ -19,13 +17,21 @@ use crate::{
     ValueType, VariableSnapshot, check, parse_with_options,
 };
 
-include!("state.rs");
-include!("execution.rs");
-include!("expressions.rs");
-include!("operators.rs");
-include!("jerimum/runtime.rs");
-include!("jerimum/values.rs");
-include!("text.rs");
-include!("bigint.rs");
-include!("formatting.rs");
-include!("tests.rs");
+mod bigint;
+mod execution;
+mod expressions;
+mod formatting;
+mod jerimum;
+mod operators;
+mod state;
+mod text;
+
+#[cfg(test)]
+mod tests;
+
+use bigint::*;
+use formatting::*;
+use jerimum::*;
+use state::{Flow, Interpreter, JerimumDrawCommand, JerimumDrawItem, RuntimeResult, TailOutcome};
+pub use state::{execute, execute_with_options};
+use text::*;

@@ -1,8 +1,10 @@
-fn normalize_big_integer(value: &str) -> Option<String> {
-    bigint::normalize(value)
+use super::*;
+
+pub(in crate::interpreter) fn normalize_big_integer(value: &str) -> Option<String> {
+    crate::bigint::normalize(value)
 }
 
-fn bigint_repr(value: &Value) -> Option<String> {
+pub(in crate::interpreter) fn bigint_repr(value: &Value) -> Option<String> {
     match value {
         Value::Integer(value) => Some(value.to_string()),
         Value::BigInteger(value) => Some(value.clone()),
@@ -10,7 +12,10 @@ fn bigint_repr(value: &Value) -> Option<String> {
     }
 }
 
-fn compare_values(left: &Value, right: &Value) -> Option<std::cmp::Ordering> {
+pub(in crate::interpreter) fn compare_values(
+    left: &Value,
+    right: &Value,
+) -> Option<std::cmp::Ordering> {
     match (left, right) {
         (Value::Integer(left), Value::Integer(right)) => Some(left.cmp(right)),
         (Value::Real(left), Value::Real(right)) => left.partial_cmp(right),
@@ -21,18 +26,20 @@ fn compare_values(left: &Value, right: &Value) -> Option<std::cmp::Ordering> {
         (Value::Character(left), Value::Real(right)) => f64::from(*left).partial_cmp(right),
         (Value::Real(left), Value::Character(right)) => left.partial_cmp(&f64::from(*right)),
         (Value::Logical(left), Value::Logical(right)) => Some(left.cmp(right)),
-        (Value::BigInteger(left), Value::BigInteger(right)) => Some(bigint::compare(left, right)),
+        (Value::BigInteger(left), Value::BigInteger(right)) => {
+            Some(crate::bigint::compare(left, right))
+        }
         (Value::Integer(left), Value::BigInteger(right)) => {
-            Some(bigint::compare(&left.to_string(), right))
+            Some(crate::bigint::compare(&left.to_string(), right))
         }
         (Value::BigInteger(left), Value::Integer(right)) => {
-            Some(bigint::compare(left, &right.to_string()))
+            Some(crate::bigint::compare(left, &right.to_string()))
         }
         (Value::BigInteger(left), Value::Character(right)) => {
-            Some(bigint::compare(left, &i32::from(*right).to_string()))
+            Some(crate::bigint::compare(left, &i32::from(*right).to_string()))
         }
         (Value::Character(left), Value::BigInteger(right)) => {
-            Some(bigint::compare(&i32::from(*left).to_string(), right))
+            Some(crate::bigint::compare(&i32::from(*left).to_string(), right))
         }
         (Value::BigInteger(left), Value::Real(right)) => compare_big_integer_real(left, *right),
         (Value::Real(left), Value::BigInteger(right)) => {
@@ -54,7 +61,10 @@ fn compare_values(left: &Value, right: &Value) -> Option<std::cmp::Ordering> {
     }
 }
 
-fn compare_big_integer_real(integer: &str, real: f64) -> Option<std::cmp::Ordering> {
+pub(in crate::interpreter) fn compare_big_integer_real(
+    integer: &str,
+    real: f64,
+) -> Option<std::cmp::Ordering> {
     if real.is_nan() {
         return None;
     }
@@ -71,7 +81,7 @@ fn compare_big_integer_real(integer: &str, real: f64) -> Option<std::cmp::Orderi
     } else {
         format!("{truncated:.0}")
     };
-    let order = bigint::compare(integer, &truncated);
+    let order = crate::bigint::compare(integer, &truncated);
     Some(if order.is_eq() && real.fract() != 0.0 {
         if real.is_sign_positive() {
             std::cmp::Ordering::Less
@@ -83,7 +93,10 @@ fn compare_big_integer_real(integer: &str, real: f64) -> Option<std::cmp::Orderi
     })
 }
 
-fn compare_slices(left: &[Value], right: &[Value]) -> Option<std::cmp::Ordering> {
+pub(in crate::interpreter) fn compare_slices(
+    left: &[Value],
+    right: &[Value],
+) -> Option<std::cmp::Ordering> {
     for (left, right) in left.iter().zip(right) {
         let order = compare_values(left, right)?;
         if order != std::cmp::Ordering::Equal {
@@ -93,7 +106,7 @@ fn compare_slices(left: &[Value], right: &[Value]) -> Option<std::cmp::Ordering>
     Some(left.len().cmp(&right.len()))
 }
 
-fn make_nested_list(sizes: &[usize], initial: &Value) -> Vec<Value> {
+pub(in crate::interpreter) fn make_nested_list(sizes: &[usize], initial: &Value) -> Vec<Value> {
     let Some((&size, remainder)) = sizes.split_first() else {
         return Vec::new();
     };
@@ -106,7 +119,7 @@ fn make_nested_list(sizes: &[usize], initial: &Value) -> Vec<Value> {
     }
 }
 
-fn nested_list_counts(sizes: &[usize]) -> Option<(usize, usize)> {
+pub(in crate::interpreter) fn nested_list_counts(sizes: &[usize]) -> Option<(usize, usize)> {
     sizes
         .iter()
         .try_fold((1usize, 0usize), |(product, total), size| {
@@ -115,7 +128,7 @@ fn nested_list_counts(sizes: &[usize]) -> Option<(usize, usize)> {
         })
 }
 
-fn normalize_default_text_split(text: &str) -> String {
+pub(in crate::interpreter) fn normalize_default_text_split(text: &str) -> String {
     let mut normalized = String::with_capacity(text.len());
     let mut in_separator = false;
     for character in text.chars() {
@@ -132,7 +145,7 @@ fn normalize_default_text_split(text: &str) -> String {
     normalized
 }
 
-fn split_text_regex(text: &str, pattern: &str) -> Option<Vec<String>> {
+pub(in crate::interpreter) fn split_text_regex(text: &str, pattern: &str) -> Option<Vec<String>> {
     if text.is_empty() {
         return Some(vec![String::new()]);
     }
@@ -162,7 +175,11 @@ fn split_text_regex(text: &str, pattern: &str) -> Option<Vec<String>> {
     Some(pieces)
 }
 
-fn format_value(value: &Value, format: &str, maximum_bytes: usize) -> Result<Option<String>, ()> {
+pub(in crate::interpreter) fn format_value(
+    value: &Value,
+    format: &str,
+    maximum_bytes: usize,
+) -> Result<Option<String>, ()> {
     let Some(start) = format.find('%') else {
         return Ok(None);
     };
@@ -252,7 +269,11 @@ fn format_value(value: &Value, format: &str, maximum_bytes: usize) -> Result<Opt
     Ok(Some(format!("{prefix}{padded}{suffix}")))
 }
 
-fn format_fixed_real(number: f64, precision: usize, maximum_bytes: usize) -> Result<String, ()> {
+pub(in crate::interpreter) fn format_fixed_real(
+    number: f64,
+    precision: usize,
+    maximum_bytes: usize,
+) -> Result<String, ()> {
     if !number.is_finite() {
         return Ok(number.to_string());
     }
@@ -356,7 +377,7 @@ fn format_fixed_real(number: f64, precision: usize, maximum_bytes: usize) -> Res
     Ok(if negative { format!("-{raw}") } else { raw })
 }
 
-fn increment_decimal_digits(digits: &mut Vec<u8>) {
+pub(in crate::interpreter) fn increment_decimal_digits(digits: &mut Vec<u8>) {
     for digit in digits.iter_mut().rev() {
         if *digit < b'9' {
             *digit += 1;

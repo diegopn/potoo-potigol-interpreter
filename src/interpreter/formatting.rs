@@ -1,4 +1,6 @@
-fn count_placeholders(expression: &Expr) -> usize {
+use super::*;
+
+pub(in crate::interpreter) fn count_placeholders(expression: &Expr) -> usize {
     match &expression.kind {
         ExprKind::Placeholder => 1,
         ExprKind::Text(parts) => parts
@@ -68,7 +70,7 @@ fn count_placeholders(expression: &Expr) -> usize {
     }
 }
 
-fn count_block_placeholders(block: &Block) -> usize {
+pub(in crate::interpreter) fn count_block_placeholders(block: &Block) -> usize {
     block
         .statements
         .iter()
@@ -107,7 +109,7 @@ fn count_block_placeholders(block: &Block) -> usize {
         .sum()
 }
 
-fn count_generator_placeholders(generator: &ForGenerator) -> usize {
+pub(in crate::interpreter) fn count_generator_placeholders(generator: &ForGenerator) -> usize {
     match &generator.source {
         ForSource::Range { start, end, step } => {
             count_placeholders(start)
@@ -118,7 +120,7 @@ fn count_generator_placeholders(generator: &ForGenerator) -> usize {
     }
 }
 
-fn input_data_type(name: &str) -> Option<DataType> {
+pub(in crate::interpreter) fn input_data_type(name: &str) -> Option<DataType> {
     match name {
         "leia_inteiro" => Some(DataType::Integer),
         "leia_real" | "leia_numero" | "leia_número" => Some(DataType::Real),
@@ -129,7 +131,7 @@ fn input_data_type(name: &str) -> Option<DataType> {
     }
 }
 
-fn input_list_data_type(name: &str) -> Option<DataType> {
+pub(in crate::interpreter) fn input_list_data_type(name: &str) -> Option<DataType> {
     match name {
         "leia_inteiros" => Some(DataType::Integer),
         "leia_reais" | "leia_numeros" | "leia_números" => Some(DataType::Real),

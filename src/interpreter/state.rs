@@ -1,59 +1,61 @@
-type RuntimeResult<T> = Result<T, Vec<Diagnostic>>;
+use super::*;
 
-enum Flow {
+pub(super) type RuntimeResult<T> = Result<T, Vec<Diagnostic>>;
+
+pub(super) enum Flow {
     Next(Value),
     Return(Value),
 }
 
-enum TailOutcome {
+pub(super) enum TailOutcome {
     Value(Value),
     Call(Vec<Value>, SourceSpan),
 }
 
 #[derive(Clone)]
-struct JerimumDrawCommand {
-    color: Option<Value>,
-    function: String,
-    arguments: Vec<JerimumValue>,
+pub(super) struct JerimumDrawCommand {
+    pub(super) color: Option<Value>,
+    pub(super) function: String,
+    pub(super) arguments: Vec<JerimumValue>,
 }
 
 #[derive(Clone)]
-enum JerimumDrawItem {
+pub(super) enum JerimumDrawItem {
     Command(JerimumDrawCommand),
     Callback(Value),
 }
 
-struct Interpreter<'a> {
-    io: &'a mut dyn RuntimeIo,
-    options: ExecutionOptions,
-    environment: EnvironmentRef,
-    classes: HashMap<String, TypeDecl>,
-    class_environments: HashMap<String, EnvironmentRef>,
-    steps: u64,
-    allocated_elements: usize,
-    allocated_collection_bytes: usize,
-    pending_input_tokens: VecDeque<String>,
-    output_bytes: usize,
-    waited: Duration,
-    call_depth: usize,
-    eof: bool,
-    debugging: bool,
-    stepping: bool,
-    pause_reason: PauseReason,
-    pending_return: Option<Value>,
-    placeholder_values: Vec<Vec<Value>>,
-    placeholder_indexes: Vec<usize>,
-    random_state: u64,
-    type_info: TypeInfo,
-    jerimum_enabled: bool,
-    jerimum_started: std::time::Instant,
-    jerimum_game_title: String,
-    jerimum_game_width: i32,
-    jerimum_game_height: i32,
-    jerimum_game_fps: i32,
-    jerimum_next_screen_id: u64,
-    jerimum_drawings: BTreeMap<i32, Vec<JerimumDrawItem>>,
-    jerimum_image_cache: HashMap<String, Value>,
+pub(super) struct Interpreter<'a> {
+    pub(super) io: &'a mut dyn RuntimeIo,
+    pub(super) options: ExecutionOptions,
+    pub(super) environment: EnvironmentRef,
+    pub(super) classes: HashMap<String, TypeDecl>,
+    pub(super) class_environments: HashMap<String, EnvironmentRef>,
+    pub(super) steps: u64,
+    pub(super) allocated_elements: usize,
+    pub(super) allocated_collection_bytes: usize,
+    pub(super) pending_input_tokens: VecDeque<String>,
+    pub(super) output_bytes: usize,
+    pub(super) waited: Duration,
+    pub(super) call_depth: usize,
+    pub(super) eof: bool,
+    pub(super) debugging: bool,
+    pub(super) stepping: bool,
+    pub(super) pause_reason: PauseReason,
+    pub(super) pending_return: Option<Value>,
+    pub(super) placeholder_values: Vec<Vec<Value>>,
+    pub(super) placeholder_indexes: Vec<usize>,
+    pub(super) random_state: u64,
+    pub(super) type_info: TypeInfo,
+    pub(super) jerimum_enabled: bool,
+    pub(super) jerimum_started: std::time::Instant,
+    pub(super) jerimum_game_title: String,
+    pub(super) jerimum_game_width: i32,
+    pub(super) jerimum_game_height: i32,
+    pub(super) jerimum_game_fps: i32,
+    pub(super) jerimum_next_screen_id: u64,
+    pub(super) jerimum_drawings: BTreeMap<i32, Vec<JerimumDrawItem>>,
+    pub(super) jerimum_image_cache: HashMap<String, Value>,
 }
 
 pub fn execute(source: &str, io: &mut dyn RuntimeIo) -> RuntimeResult<()> {

@@ -1,12 +1,15 @@
-fn utf16_units(text: &str) -> Vec<u16> {
+pub(in crate::interpreter) fn utf16_units(text: &str) -> Vec<u16> {
     text.encode_utf16().collect()
 }
 
-fn text_from_utf16(units: &[u16]) -> String {
+pub(in crate::interpreter) fn text_from_utf16(units: &[u16]) -> String {
     String::from_utf16_lossy(units)
 }
 
-fn unit_subslice_position(haystack: &[u16], needle: &[u16]) -> Option<usize> {
+pub(in crate::interpreter) fn unit_subslice_position(
+    haystack: &[u16],
+    needle: &[u16],
+) -> Option<usize> {
     if needle.is_empty() {
         Some(0)
     } else {
@@ -16,7 +19,7 @@ fn unit_subslice_position(haystack: &[u16], needle: &[u16]) -> Option<usize> {
     }
 }
 
-fn join_utf16_units(units: &[u16], separator: &str) -> String {
+pub(in crate::interpreter) fn join_utf16_units(units: &[u16], separator: &str) -> String {
     let separator = utf16_units(separator);
     let mut joined =
         Vec::with_capacity(units.len() + separator.len() * units.len().saturating_sub(1));
@@ -29,11 +32,11 @@ fn join_utf16_units(units: &[u16], separator: &str) -> String {
     text_from_utf16(&joined)
 }
 
-fn jvm_math_round(value: f64) -> i64 {
+pub(in crate::interpreter) fn jvm_math_round(value: f64) -> i64 {
     (value + 0.5).floor() as i64
 }
 
-fn parse_integer_prefix(source: &str) -> i32 {
+pub(in crate::interpreter) fn parse_integer_prefix(source: &str) -> i32 {
     let bytes = source.as_bytes();
     let mut end = if bytes.first().is_some_and(|byte| *byte == b'-') {
         1
@@ -51,7 +54,7 @@ fn parse_integer_prefix(source: &str) -> i32 {
     }
 }
 
-fn parse_integer_input(source: &str) -> Result<i32, ()> {
+pub(in crate::interpreter) fn parse_integer_input(source: &str) -> Result<i32, ()> {
     let bytes = source.as_bytes();
     let mut end = usize::from(
         bytes
@@ -69,7 +72,7 @@ fn parse_integer_input(source: &str) -> Result<i32, ()> {
     }
 }
 
-fn parse_real_input(source: &str) -> Result<f64, ()> {
+pub(in crate::interpreter) fn parse_real_input(source: &str) -> Result<f64, ()> {
     let bytes = source.as_bytes();
     let mut end = usize::from(
         bytes
@@ -96,7 +99,7 @@ fn parse_real_input(source: &str) -> Result<f64, ()> {
     }
 }
 
-fn parse_real_prefix(source: &str) -> f64 {
+pub(in crate::interpreter) fn parse_real_prefix(source: &str) -> f64 {
     let bytes = source.as_bytes();
     let mut end = 0;
     if bytes
