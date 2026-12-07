@@ -8,10 +8,6 @@ impl Parser {
         self.with_parse_depth(|parser| parser.parse_expression_inner(minimum_precedence))
     }
 
-    pub(super) fn parse_expression_list(&mut self) -> Result<Expr, Vec<Diagnostic>> {
-        Ok(self.parse_expression_sequence()?.0)
-    }
-
     pub(super) fn parse_expression_sequence(&mut self) -> Result<(Expr, usize), Vec<Diagnostic>> {
         let first = self.parse_expression(0)?;
         let start = first.span.start;

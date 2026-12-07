@@ -316,7 +316,7 @@ impl Parser {
         };
         let default_value =
             if self.consume_operator("=").is_some() || self.consume_operator(":=").is_some() {
-                Some(self.parse_expression_list()?)
+                Some(self.parse_expression_sequence()?.0)
             } else {
                 None
             };
