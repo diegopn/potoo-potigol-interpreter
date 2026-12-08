@@ -1032,6 +1032,63 @@ escreva "{texto.tamanho} {texto.pegue(3)} {texto.descarte(4)} {texto[1]} {texto.
 }
 
 #[test]
+fn list_and_text_method_aliases_keep_their_values_and_indexes() {
+    let io = run(
+        r#"
+valores = [1, 2, 3]
+escreva valores.map(x => x + 1)
+escreva valores.filter(x => x > 1)
+escreva "abc".get(1)
+escreva "abc".posicao('b')
+escreva "abc".contem('c')
+"#,
+        &[],
+    )
+    .unwrap();
+
+    assert_eq!(io.output, "[2, 3, 4]\n[2, 3]\na\n2\nverdadeiro\n");
+}
+
+#[test]
+fn reducing_empty_lists_and_text_keeps_specific_errors() {
+    let list_error = run("escreva Lista.vazia[Inteiro].reduza((a, b) => a + b)", &[]).unwrap_err();
+    assert!(
+        list_error[0]
+            .message
+            .contains("reduza não aceita lista vazia")
+    );
+
+    let text_error = run("escreva \"\".injete((a, b) => a + b)", &[]).unwrap_err();
+    assert!(
+        text_error[0]
+            .message
+            .contains("injete sem acumulador exige Texto não vazio")
+    );
+}
+
+#[test]
+fn list_size_and_emptiness_properties_avoid_copying_the_collection() {
+    let io = run(
+        r#"
+valores = para i de 1 até 3000 gere i fim
+var total := 0
+para i de 1 até 20 faça
+  total := total + valores.tamanho
+fim
+mutavel = Lista.mutável(2, 0)
+para i de 1 até 20 faça
+  total := total + mutavel.size
+fim
+escreva "{total} {valores.vazia} {mutavel.vazia}"
+"#,
+        &[],
+    )
+    .unwrap();
+
+    assert_eq!(io.output, "60040 falso falso\n");
+}
+
+#[test]
 fn official_matrix_cube_empty_list_and_tuple_features_work() {
     let source = r#"
 vazia = Lista.vazia[Inteiro]

@@ -80,6 +80,29 @@ impl Environment {
         lookup(environment, name, &mut clone_binding)
     }
 
+    pub(crate) fn inspect_binding<T>(
+        environment: &EnvironmentRef,
+        name: &str,
+        mut inspect: impl FnMut(&Binding) -> T,
+    ) -> Option<T> {
+        fn inspect_chain<T>(
+            environment: &EnvironmentRef,
+            name: &str,
+            inspect: &mut impl FnMut(&Binding) -> T,
+        ) -> Option<T> {
+            let (binding, parent) = {
+                let environment = environment.borrow();
+                (
+                    environment.values.get(name).map(&mut *inspect),
+                    environment.parent.clone(),
+                )
+            };
+            binding.or_else(|| parent.and_then(|parent| inspect_chain(&parent, name, inspect)))
+        }
+
+        inspect_chain(environment, name, &mut inspect)
+    }
+
     pub(crate) fn assign(
         environment: &EnvironmentRef,
         name: &str,

@@ -1,6 +1,6 @@
 [package]
 name = "potoo-potigol-interpreter"
-version = "0.2.0"
+version = "0.3.0"
 description = "Independent Rust interpreter for the Potigol programming language"
 license = "GPL-3.0-or-later"
 readme = "README.md"
@@ -16,3 +16,6 @@ path = "src/lib.rs"
 
 [dependencies]
 fancy-regex = "=0.16.2"
+
+[profile.release]
+strip = "symbols"
