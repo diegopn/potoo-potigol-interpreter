@@ -1,6 +1,6 @@
 [package]
 name = "potoo-potigol-interpreter"
-version = "0.3.0"
+version = "0.4.0"
 description = "Independent Rust interpreter for the Potigol programming language"
 license = "GPL-3.0-or-later"
 readme = "README.md"
