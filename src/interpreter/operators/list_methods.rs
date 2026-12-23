@@ -60,6 +60,7 @@ impl<'a> Interpreter<'a> {
         self.reserve_elements(values.len(), span)?;
         let mut result = Vec::with_capacity(values.len());
         for value in values {
+            self.consume_step(span)?;
             let function = self.copy_value(&arguments[0], span)?;
             let mapped = self.apply(function, vec![value], span)?;
             self.reserve_value_payload(&mapped, span)?;
@@ -80,6 +81,7 @@ impl<'a> Interpreter<'a> {
         }
         let mut result = Vec::new();
         for value in values {
+            self.consume_step(span)?;
             let value_copy = self.copy_value(&value, span)?;
             let function = self.copy_value(&arguments[0], span)?;
             let selected = self.apply(function, vec![value_copy], span)?;
@@ -104,6 +106,7 @@ impl<'a> Interpreter<'a> {
         }
         let mut count = 0;
         for value in &values {
+            self.consume_step(span)?;
             let value_copy = self.copy_value(value, span)?;
             let function = self.copy_value(&arguments[0], span)?;
             let predicate = self.apply(function, vec![value_copy], span)?;
@@ -132,6 +135,7 @@ impl<'a> Interpreter<'a> {
             return Err(vec![self.error("ache recebe uma função", span)]);
         }
         for value in values {
+            self.consume_step(span)?;
             let predicate = self.copy_value(&arguments[0], span)?;
             let candidate = self.copy_value(&value, span)?;
             let selected = self.apply(predicate, vec![candidate], span)?;
@@ -397,6 +401,7 @@ impl<'a> Interpreter<'a> {
         }
         let mut groups = Vec::<Vec<Value>>::new();
         for value in values {
+            self.consume_step(span)?;
             let split = if let Some(previous) = groups.last().and_then(|group| group.last()) {
                 let previous = self.copy_value(previous, span)?;
                 let value_copy = self.copy_value(&value, span)?;

@@ -13,6 +13,7 @@ struct TestIo {
     input_types: Vec<DataType>,
     stop_after_checks: Option<usize>,
     stop_checks: usize,
+    stepping: bool,
 }
 
 impl RuntimeIo for TestIo {
@@ -33,10 +34,57 @@ impl RuntimeIo for TestIo {
             .is_some_and(|limit| self.stop_checks > limit)
     }
 
+    fn is_debugging(&self) -> bool {
+        self.stepping
+    }
+
     fn on_execution_event(&mut self, event: &ExecutionEvent) -> Result<ControlAction, String> {
         self.events.push(event.clone());
-        Ok(ControlAction::Continue)
+        Ok(if self.stepping {
+            ControlAction::Step
+        } else {
+            ControlAction::Continue
+        })
     }
+}
+
+#[test]
+fn stepping_preserves_nested_function_scopes_and_collection_results() {
+    let source = r#"
+soma(a, b: Inteiro): Inteiro
+  dobro(n: Inteiro) = n * 2
+  total = a + b
+  retorne dobro(total)
+fim
+valores = [1, 2, 3].mapeie(n => soma(n, 1))
+escreva valores
+"#;
+    let normal = run(source, &[]).unwrap();
+    let mut debug = TestIo {
+        stepping: true,
+        ..TestIo::default()
+    };
+    execute(source, &mut debug).unwrap();
+    assert_eq!(debug.output, normal.output);
+    assert_eq!(debug.output, "[4, 6, 8]\n");
+    let returns = debug
+        .events
+        .iter()
+        .filter(|event| event.location.line == 5)
+        .collect::<Vec<_>>();
+    assert_eq!(returns.len(), 3);
+    assert!(
+        returns[0]
+            .variables
+            .iter()
+            .any(|variable| variable.name == "total" && variable.value == "2")
+    );
+    assert!(
+        returns[2]
+            .variables
+            .iter()
+            .any(|variable| variable.name == "total" && variable.value == "4")
+    );
 }
 
 fn run(source: &str, input: &[&str]) -> Result<TestIo, Vec<potoo_potigol_interpreter::Diagnostic>> {
@@ -1341,6 +1389,18 @@ fn cancellation_interrupts_default_list_sorting() {
     };
     let errors = execute("escreva Lista(1000, 0).ordene", &mut io).unwrap_err();
 
+    assert!(errors[0].message.contains("execução interrompida"));
+    assert!(io.output.is_empty());
+}
+
+#[test]
+fn cancellation_interrupts_mapping_with_a_builtin_callback() {
+    let mut io = TestIo {
+        stop_after_checks: Some(1100),
+        ..TestIo::default()
+    };
+    let source = format!("escreva [{}].mapeie(abs)", vec!["1"; 1000].join(","));
+    let errors = execute(&source, &mut io).unwrap_err();
     assert!(errors[0].message.contains("execução interrompida"));
     assert!(io.output.is_empty());
 }
