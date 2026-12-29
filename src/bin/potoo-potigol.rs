@@ -6,19 +6,36 @@ use std::{
 
 use potoo_potigol_interpreter::RuntimeIo;
 
-struct ConsoleIo;
+#[derive(Default)]
+struct ConsoleIo {
+    output_error: Option<io::Error>,
+}
+
+impl ConsoleIo {
+    fn flush_output(&mut self) -> io::Result<()> {
+        if let Some(error) = self.output_error.take() {
+            return Err(error);
+        }
+        io::stdout().flush()
+    }
+}
 
 impl RuntimeIo for ConsoleIo {
     fn write(&mut self, text: &str) {
-        let _ = io::stdout().write_all(text.as_bytes());
-        let _ = io::stdout().flush();
+        if self.output_error.is_none() {
+            self.output_error = io::stdout().write_all(text.as_bytes()).err();
+        }
     }
 
     fn read_line(
         &mut self,
         prompt: &potoo_potigol_interpreter::InputPrompt,
     ) -> Result<String, String> {
-        eprint!("input ({}:{}): ", prompt.source.line, prompt.source.column);
+        self.flush_output().map_err(|error| error.to_string())?;
+        eprint!(
+            "entrada ({}:{}): ",
+            prompt.source.line, prompt.source.column
+        );
         read_console_line()
     }
 }
@@ -31,7 +48,7 @@ fn read_console_line() -> Result<String, String> {
         .map_err(|error| error.to_string())?
         == 0
     {
-        return Err("standard input is closed".to_owned());
+        return Err("entrada padrão encerrada".to_owned());
     }
     Ok(input.trim_end_matches(['\r', '\n']).to_owned())
 }
@@ -41,14 +58,14 @@ fn main() -> ExitCode {
     let program = arguments.next().unwrap_or_default();
     let Some(source_path) = arguments.next() else {
         eprintln!(
-            "Usage: {} <source-file>",
+            "Uso: {} <arquivo-fonte>",
             std::path::Path::new(&program).display()
         );
         return ExitCode::FAILURE;
     };
     if arguments.next().is_some() {
         eprintln!(
-            "Usage: {} <source-file>",
+            "Uso: {} <arquivo-fonte>",
             std::path::Path::new(&program).display()
         );
         return ExitCode::FAILURE;
@@ -58,15 +75,24 @@ fn main() -> ExitCode {
         Ok(source) => source,
         Err(error) => {
             eprintln!(
-                "cannot read {}: {error}",
+                "não foi possível ler {}: {error}",
                 std::path::Path::new(&source_path).display()
             );
             return ExitCode::FAILURE;
         }
     };
 
-    match potoo_potigol_interpreter::execute(&source, &mut ConsoleIo) {
-        Ok(_) => ExitCode::SUCCESS,
+    let mut console = ConsoleIo::default();
+    let execution = potoo_potigol_interpreter::execute(&source, &mut console);
+    let flush_result = console.flush_output();
+    match execution {
+        Ok(_) => match flush_result {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("falha na saída: {error}");
+                ExitCode::FAILURE
+            }
+        },
         Err(diagnostics) => {
             for diagnostic in diagnostics {
                 eprintln!("{diagnostic}");

@@ -55,48 +55,15 @@ pub(in crate::interpreter) fn parse_integer_prefix(source: &str) -> i32 {
 }
 
 pub(in crate::interpreter) fn parse_integer_input(source: &str) -> Result<i32, ()> {
-    let bytes = source.as_bytes();
-    let mut end = usize::from(
-        bytes
-            .first()
-            .is_some_and(|byte| matches!(byte, b'+' | b'-')),
-    );
-    let digits_start = end;
-    while bytes.get(end).is_some_and(u8::is_ascii_digit) {
-        end += 1;
-    }
-    if end == digits_start {
-        Err(())
-    } else {
-        source[..end].parse().map_err(|_| ())
-    }
+    source.parse().map_err(|_| ())
 }
 
 pub(in crate::interpreter) fn parse_real_input(source: &str) -> Result<f64, ()> {
-    let bytes = source.as_bytes();
-    let mut end = usize::from(
-        bytes
-            .first()
-            .is_some_and(|byte| matches!(byte, b'+' | b'-')),
-    );
-    let integer_start = end;
-    while bytes.get(end).is_some_and(u8::is_ascii_digit) {
-        end += 1;
-    }
-    let mut has_digits = end > integer_start;
-    if bytes.get(end) == Some(&b'.') {
-        end += 1;
-        let fraction_start = end;
-        while bytes.get(end).is_some_and(u8::is_ascii_digit) {
-            end += 1;
-        }
-        has_digits |= end > fraction_start;
-    }
-    if has_digits {
-        source[..end].parse().map_err(|_| ())
-    } else {
-        Err(())
-    }
+    source
+        .parse::<f64>()
+        .ok()
+        .filter(|value| value.is_finite())
+        .ok_or(())
 }
 
 pub(in crate::interpreter) fn parse_real_prefix(source: &str) -> f64 {

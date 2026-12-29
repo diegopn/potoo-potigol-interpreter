@@ -224,3 +224,5 @@ DOI: [10.6084/m9.figshare.34915038](https://doi.org/10.6084/m9.figshare.34915038
 Suggested reference (ABNT NBR 6023:2018):
 
 > NASCIMENTO, Diego Pereira do. *Potigol interpreter v0.1.0*. 2026. Programa de computador. Disponível em: https://doi.org/10.6084/m9.figshare.34915038. Acesso em: 4 nov. 2026.
+
+The local profile also accepts `retorne` inside conditional branches to exit a function early. The historical RC2 behavior remains unverified.

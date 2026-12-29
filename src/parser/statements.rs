@@ -2,6 +2,20 @@ use super::*;
 
 impl Parser {
     pub(super) fn parse_statement(&mut self) -> Result<Stmt, Vec<Diagnostic>> {
+        if self.at_keyword("retorne") {
+            let start = self.advance().span.start;
+            if self.is_eof()
+                || self.at_symbol(';')
+                || self.at_keyword("fim")
+                || self.at_keyword("senão")
+                || self.at_keyword("senao")
+            {
+                return Err(vec![self.error_here("'retorne' exige uma expressão")]);
+            }
+            let value = self.parse_expression(0)?;
+            let end = value.span.end;
+            return Ok(self.stmt(start, end, StmtKind::Return(Some(value))));
+        }
         if self.at_keyword("var") {
             return self.parse_mutable_binding();
         }
@@ -48,7 +62,9 @@ impl Parser {
         if self.at_keyword("para") {
             return self.parse_for_statement();
         }
-        if self.looks_like_function_declaration() {
+        if self.looks_like_function_declaration()
+            || (self.depth == 1 && self.looks_like_empty_function_body_declaration())
+        {
             return self.parse_function_declaration();
         }
         if self.looks_like_immutable_binding() {

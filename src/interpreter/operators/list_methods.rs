@@ -329,8 +329,9 @@ impl<'a> Interpreter<'a> {
                     result.insert(insert_at, arguments[1].clone());
                     return self.collection_value_like(&receiver, result);
                 }
-                let index = usize::try_from(index)
-                    .ok()
+                let index = index
+                    .checked_sub(1)
+                    .and_then(|index| usize::try_from(index).ok())
                     .filter(|index| *index < values.len())
                     .ok_or_else(|| vec![self.error("índice fora dos limites", span)])?;
                 let replacement = if matches!(arguments[1], Value::Function(_)) {

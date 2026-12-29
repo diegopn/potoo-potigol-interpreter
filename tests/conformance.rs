@@ -501,7 +501,7 @@ escreva valores
 fn immutable_list_updates_and_mutable_list_snapshots_are_independent() {
     let source = r#"
 original = [2, 4, 6]
-atualizada = original.atualize(2, 5)
+atualizada = original.atualize(3, 5)
 var valores := original.mutável
 snapshot = valores.imutável
 valores[1] := 9
@@ -542,7 +542,7 @@ escreva raiz(8, 3)
 }
 
 #[test]
-fn mutable_collection_transforms_copy_but_atualize_uses_zero_based_index() {
+fn mutable_collection_transforms_copy_and_atualize_uses_one_based_index() {
     let io = run(
         r#"
 xs = Lista.mutável(2, 1)
@@ -555,10 +555,10 @@ escreva removida
 escreva inserida
 escreva mapa.qual_tipo
 escreva cauda.qual_tipo
-escreva [10, 20].atualize(0, 99)
-escreva [10, 20].atualize(0, x => x + 1)
+escreva [10, 20].atualize(1, 99)
+escreva [10, 20].atualize(1, x => x + 1)
 var alteravel := Lista.mutável(2, 10)
-alteravel.atualize(0, 99)
+alteravel.atualize(1, 99)
 escreva alteravel
 "#
         .trim(),
@@ -604,12 +604,8 @@ fn counted_numeric_input_consumes_tokens_on_one_or_multiple_lines() {
     let multiple_lines = run("numeros = leia_inteiros(3)\nescreva numeros", &["1 2", "3"]).unwrap();
     assert_eq!(multiple_lines.output, "[1, 2, 3]\n");
 
-    let prefixes = run(
-        "inteiro = leia_inteiro\nreal = leia_real\nescreva \"{inteiro} {real}\"",
-        &["12abc", "1.5xyz"],
-    )
-    .unwrap();
-    assert_eq!(prefixes.output, "12 1.5\n");
+    assert!(run("inteiro = leia_inteiro", &["12abc"]).is_err());
+    assert!(run("real = leia_real", &["1.5xyz"]).is_err());
 }
 
 #[test]
@@ -1415,4 +1411,36 @@ fn cancellation_interrupts_text_sorting() {
 
     assert!(errors[0].message.contains("execução interrompida"));
     assert!(io.output.is_empty());
+}
+
+#[test]
+fn inherited_mutable_fields_can_be_assigned() {
+    let source = "tipo A\n  var x: Inteiro\nfim\ntipo B: A\nfim\nb = B(1)\nb.x := 2\nescreva b.x";
+    let mut io = TestIo::default();
+    execute(source, &mut io).unwrap();
+    assert_eq!(io.output, "2\n");
+}
+
+#[test]
+fn return_inside_conditional_stops_the_function() {
+    let source = r#"
+selecionarValor(n: Inteiro): Inteiro
+  se n > 0 então
+    retorne 10
+  senão
+    retorne 20
+  fim
+  escreva "não deve executar"
+  retorne 30
+fim
+escreva selecionarValor(1)
+escreva selecionarValor(0)
+"#;
+    assert_eq!(
+        run(source, &[]).unwrap().output,
+        "10
+20
+"
+    );
+    assert!(run("retorne 1", &[]).is_err());
 }
