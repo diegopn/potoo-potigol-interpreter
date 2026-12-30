@@ -35,48 +35,7 @@ pub(super) fn decode_string_escapes(raw: &str) -> String {
 }
 
 pub(super) fn is_reserved_keyword(word: &str) -> bool {
-    matches!(
-        word,
-        "abstrato"
-            | "até"
-            | "ate"
-            | "caso"
-            | "de"
-            | "def"
-            | "div"
-            | "e"
-            | "em"
-            | "enquanto"
-            | "então"
-            | "entao"
-            | "escolha"
-            | "escreva"
-            | "faca"
-            | "faça"
-            | "falso"
-            | "fim"
-            | "formato"
-            | "gere"
-            | "imprima"
-            | "mod"
-            | "nao"
-            | "não"
-            | "ou"
-            | "para"
-            | "passo"
-            | "retorne"
-            | "se"
-            | "senao"
-            | "senaose"
-            | "senão"
-            | "senãose"
-            | "tipo"
-            | "isto"
-            | "use"
-            | "val"
-            | "var"
-            | "verdadeiro"
-    )
+    crate::LANGUAGE_KEYWORDS.contains(&word)
 }
 
 pub(super) fn string_content_location(

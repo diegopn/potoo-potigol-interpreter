@@ -119,7 +119,7 @@ resultados = [
   'b' - 1.5 == 96.5,
   'b' - 'a' == 1,
   5 div 3 == 1,
-  -5 mod 3 == -2,
+  -5 mod 3 == (-2),
   5 ^ 2 == 25.0,
   "ab" + 12 == "ab12",
   "ab" + verdadeiro == "abverdadeiro",
@@ -148,7 +148,7 @@ escreva resultados
 #[test]
 fn integer_literals_arithmetic_and_input_match_scala_int32() {
     let io = run(
-        "escreva 2147483647\nescreva 2147483647 + 1\nescreva 2147483647 * 2\nescreva -2147483648\nescreva -2147483648 - 1\nescreva -2147483648 div -1",
+        "escreva 2147483647\nescreva 2147483647 + 1\nescreva 2147483647 * 2\nescreva -2147483648\nescreva -2147483648 - 1\nescreva -2147483648 div (-1)",
         &[],
     )
     .unwrap();

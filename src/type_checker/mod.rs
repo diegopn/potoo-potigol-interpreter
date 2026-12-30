@@ -365,6 +365,7 @@ mod collections;
 mod expressions;
 mod factories;
 mod helpers;
+pub(crate) use helpers::{input_list_element_type, input_type};
 mod members;
 mod operators;
 mod polymorphism;

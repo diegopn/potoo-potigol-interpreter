@@ -46,9 +46,28 @@ impl Parser {
         if self.consume_keyword("def").is_some() {
             return self.parse_function_declaration();
         }
-        if self.at_keyword("escreva") || self.at_keyword("imprima") {
+        if let TokenKind::Identifier(word) = &self.current().kind
+            && let Some(newline) = crate::editor_output_line_break(word)
+        {
             let token = self.advance().clone();
-            let newline = matches!(&token.kind, TokenKind::Identifier(word) if word == "escreva");
+            // A following output command cannot be the argument of this one.
+            // Report the missing argument here so editor recovery preserves
+            // the following statement instead of masking it.
+            let missing_argument = self.tokens[self.index..]
+                .iter()
+                .find(|next| !matches!(next.kind, TokenKind::Newline))
+                .is_none_or(|next| match &next.kind {
+                    TokenKind::Eof => true,
+                    TokenKind::Identifier(word) => matches!(word.as_str(), "escreva" | "imprima"),
+                    _ => false,
+                });
+            if missing_argument {
+                let end = token.span.end;
+                return Err(vec![self.error_at(
+                    "esperava uma expressão",
+                    SourceSpan { start: end, end },
+                )]);
+            }
             let value = self.parse_expression(0)?;
             return Ok(self.stmt(
                 token.span.start,
