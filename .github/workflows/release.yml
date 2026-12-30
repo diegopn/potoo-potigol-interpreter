@@ -1,11 +1,6 @@
 name: Release
 
 on:
-  pull_request:
-    branches:
-      - main
-    types:
-      - closed
   push:
     tags:
       - "v*"
@@ -14,8 +9,14 @@ permissions:
   contents: read
 
 jobs:
+  quality:
+    uses: diegopn/potoo-interpreter-quality-suite/.github/workflows/reusable-profile.yml@4ec1ff4831699b418035b8d5ce96f47df781a713
+    with:
+      profile: potigol
+      suite_ref: 4ec1ff4831699b418035b8d5ce96f47df781a713
+
   build:
-    if: github.event_name != 'pull_request' || github.event.pull_request.merged == true
+    needs: quality
     strategy:
       fail-fast: false
       matrix:
@@ -54,9 +55,6 @@ jobs:
         run: |
           set -euo pipefail
           version="${GITHUB_REF_NAME}"
-          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
-            version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)"
-          fi
           bundle="potoo-potigol-interpreter-${version}-${{ matrix.target }}"
           mkdir -p "$bundle"
           cp "target/${{ matrix.target }}/release/potoo-potigol" "$bundle/"
@@ -67,9 +65,6 @@ jobs:
         shell: pwsh
         run: |
           $version = $env:GITHUB_REF_NAME
-          if ($env:GITHUB_EVENT_NAME -eq "pull_request") {
-            $version = (Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"').Matches[0].Groups[1].Value
-          }
           $bundle = "potoo-potigol-interpreter-$version-${{ matrix.target }}"
           New-Item -ItemType Directory -Force $bundle | Out-Null
           Copy-Item "target/${{ matrix.target }}/release/potoo-potigol.exe" -Destination $bundle

@@ -2,16 +2,16 @@ name: Interpreter quality
 
 on:
   pull_request:
-    branches: [develop]
+    branches: [develop, main]
   push:
-    branches: [develop]
+    branches: [develop, main]
 
 permissions:
   contents: read
 
 jobs:
   quality:
-    uses: diegopn/potoo-interpreter-quality-suite/.github/workflows/reusable-profile.yml@f5ca0fd2ad422f09b5d1d2f5206509bfd5121056
+    uses: diegopn/potoo-interpreter-quality-suite/.github/workflows/reusable-profile.yml@4ec1ff4831699b418035b8d5ce96f47df781a713
     with:
       profile: potigol
-      suite_ref: f5ca0fd2ad422f09b5d1d2f5206509bfd5121056
+      suite_ref: 4ec1ff4831699b418035b8d5ce96f47df781a713
