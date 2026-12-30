@@ -1,6 +1,6 @@
 use super::*;
 
-pub(super) fn input_list_element_type(name: &str) -> Option<ValueType> {
+pub(crate) fn input_list_element_type(name: &str) -> Option<ValueType> {
     match name {
         "leia_inteiros" => Some(ValueType::Integer),
         "leia_reais" | "leia_numeros" | "leia_números" => Some(ValueType::Real),
@@ -9,7 +9,7 @@ pub(super) fn input_list_element_type(name: &str) -> Option<ValueType> {
     }
 }
 
-pub(super) fn input_type(name: &str) -> Option<ValueType> {
+pub(crate) fn input_type(name: &str) -> Option<ValueType> {
     match name {
         "leia_inteiro" => Some(ValueType::Integer),
         "leia_real" | "leia_numero" | "leia_número" => Some(ValueType::Real),

@@ -13,6 +13,7 @@ struct TestIo {
     input_types: Vec<DataType>,
     stop_after_checks: Option<usize>,
     stop_checks: usize,
+    stepping: bool,
 }
 
 impl RuntimeIo for TestIo {
@@ -33,10 +34,57 @@ impl RuntimeIo for TestIo {
             .is_some_and(|limit| self.stop_checks > limit)
     }
 
+    fn is_debugging(&self) -> bool {
+        self.stepping
+    }
+
     fn on_execution_event(&mut self, event: &ExecutionEvent) -> Result<ControlAction, String> {
         self.events.push(event.clone());
-        Ok(ControlAction::Continue)
+        Ok(if self.stepping {
+            ControlAction::Step
+        } else {
+            ControlAction::Continue
+        })
     }
+}
+
+#[test]
+fn stepping_preserves_nested_function_scopes_and_collection_results() {
+    let source = r#"
+soma(a, b: Inteiro): Inteiro
+  dobro(n: Inteiro) = n * 2
+  total = a + b
+  retorne dobro(total)
+fim
+valores = [1, 2, 3].mapeie(n => soma(n, 1))
+escreva valores
+"#;
+    let normal = run(source, &[]).unwrap();
+    let mut debug = TestIo {
+        stepping: true,
+        ..TestIo::default()
+    };
+    execute(source, &mut debug).unwrap();
+    assert_eq!(debug.output, normal.output);
+    assert_eq!(debug.output, "[4, 6, 8]\n");
+    let returns = debug
+        .events
+        .iter()
+        .filter(|event| event.location.line == 5)
+        .collect::<Vec<_>>();
+    assert_eq!(returns.len(), 3);
+    assert!(
+        returns[0]
+            .variables
+            .iter()
+            .any(|variable| variable.name == "total" && variable.value == "2")
+    );
+    assert!(
+        returns[2]
+            .variables
+            .iter()
+            .any(|variable| variable.name == "total" && variable.value == "4")
+    );
 }
 
 fn run(source: &str, input: &[&str]) -> Result<TestIo, Vec<potoo_potigol_interpreter::Diagnostic>> {
@@ -71,7 +119,7 @@ resultados = [
   'b' - 1.5 == 96.5,
   'b' - 'a' == 1,
   5 div 3 == 1,
-  -5 mod 3 == -2,
+  -5 mod 3 == (-2),
   5 ^ 2 == 25.0,
   "ab" + 12 == "ab12",
   "ab" + verdadeiro == "abverdadeiro",
@@ -100,7 +148,7 @@ escreva resultados
 #[test]
 fn integer_literals_arithmetic_and_input_match_scala_int32() {
     let io = run(
-        "escreva 2147483647\nescreva 2147483647 + 1\nescreva 2147483647 * 2\nescreva -2147483648\nescreva -2147483648 - 1\nescreva -2147483648 div -1",
+        "escreva 2147483647\nescreva 2147483647 + 1\nescreva 2147483647 * 2\nescreva -2147483648\nescreva -2147483648 - 1\nescreva -2147483648 div (-1)",
         &[],
     )
     .unwrap();
@@ -453,7 +501,7 @@ escreva valores
 fn immutable_list_updates_and_mutable_list_snapshots_are_independent() {
     let source = r#"
 original = [2, 4, 6]
-atualizada = original.atualize(2, 5)
+atualizada = original.atualize(3, 5)
 var valores := original.mutável
 snapshot = valores.imutável
 valores[1] := 9
@@ -494,7 +542,7 @@ escreva raiz(8, 3)
 }
 
 #[test]
-fn mutable_collection_transforms_copy_but_atualize_uses_zero_based_index() {
+fn mutable_collection_transforms_copy_and_atualize_uses_one_based_index() {
     let io = run(
         r#"
 xs = Lista.mutável(2, 1)
@@ -507,10 +555,10 @@ escreva removida
 escreva inserida
 escreva mapa.qual_tipo
 escreva cauda.qual_tipo
-escreva [10, 20].atualize(0, 99)
-escreva [10, 20].atualize(0, x => x + 1)
+escreva [10, 20].atualize(1, 99)
+escreva [10, 20].atualize(1, x => x + 1)
 var alteravel := Lista.mutável(2, 10)
-alteravel.atualize(0, 99)
+alteravel.atualize(1, 99)
 escreva alteravel
 "#
         .trim(),
@@ -556,12 +604,8 @@ fn counted_numeric_input_consumes_tokens_on_one_or_multiple_lines() {
     let multiple_lines = run("numeros = leia_inteiros(3)\nescreva numeros", &["1 2", "3"]).unwrap();
     assert_eq!(multiple_lines.output, "[1, 2, 3]\n");
 
-    let prefixes = run(
-        "inteiro = leia_inteiro\nreal = leia_real\nescreva \"{inteiro} {real}\"",
-        &["12abc", "1.5xyz"],
-    )
-    .unwrap();
-    assert_eq!(prefixes.output, "12 1.5\n");
+    assert!(run("inteiro = leia_inteiro", &["12abc"]).is_err());
+    assert!(run("real = leia_real", &["1.5xyz"]).is_err());
 }
 
 #[test]
@@ -1346,6 +1390,18 @@ fn cancellation_interrupts_default_list_sorting() {
 }
 
 #[test]
+fn cancellation_interrupts_mapping_with_a_builtin_callback() {
+    let mut io = TestIo {
+        stop_after_checks: Some(1100),
+        ..TestIo::default()
+    };
+    let source = format!("escreva [{}].mapeie(abs)", vec!["1"; 1000].join(","));
+    let errors = execute(&source, &mut io).unwrap_err();
+    assert!(errors[0].message.contains("execução interrompida"));
+    assert!(io.output.is_empty());
+}
+
+#[test]
 fn cancellation_interrupts_text_sorting() {
     let mut io = TestIo {
         stop_after_checks: Some(5),
@@ -1355,4 +1411,36 @@ fn cancellation_interrupts_text_sorting() {
 
     assert!(errors[0].message.contains("execução interrompida"));
     assert!(io.output.is_empty());
+}
+
+#[test]
+fn inherited_mutable_fields_can_be_assigned() {
+    let source = "tipo A\n  var x: Inteiro\nfim\ntipo B: A\nfim\nb = B(1)\nb.x := 2\nescreva b.x";
+    let mut io = TestIo::default();
+    execute(source, &mut io).unwrap();
+    assert_eq!(io.output, "2\n");
+}
+
+#[test]
+fn return_inside_conditional_stops_the_function() {
+    let source = r#"
+selecionarValor(n: Inteiro): Inteiro
+  se n > 0 então
+    retorne 10
+  senão
+    retorne 20
+  fim
+  escreva "não deve executar"
+  retorne 30
+fim
+escreva selecionarValor(1)
+escreva selecionarValor(0)
+"#;
+    assert_eq!(
+        run(source, &[]).unwrap().output,
+        "10
+20
+"
+    );
+    assert!(run("retorne 1", &[]).is_err());
 }

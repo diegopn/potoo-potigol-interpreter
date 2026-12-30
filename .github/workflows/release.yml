@@ -9,7 +9,14 @@ permissions:
   contents: read
 
 jobs:
+  quality:
+    uses: diegopn/potoo-interpreter-quality-suite/.github/workflows/reusable-profile.yml@4ec1ff4831699b418035b8d5ce96f47df781a713
+    with:
+      profile: potigol
+      suite_ref: 4ec1ff4831699b418035b8d5ce96f47df781a713
+
   build:
+    needs: quality
     strategy:
       fail-fast: false
       matrix:
@@ -70,7 +77,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-24.04
     permissions:

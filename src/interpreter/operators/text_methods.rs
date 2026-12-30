@@ -171,6 +171,7 @@ impl<'a> Interpreter<'a> {
             return Err(vec![self.error("ache recebe uma função", span)]);
         }
         for character in utf16_units(text) {
+            self.consume_step(span)?;
             let function = self.copy_value(&arguments[0], span)?;
             let selected = self.apply(function, vec![Value::Character(character)], span)?;
             if self.expect_logical(selected, span)? {

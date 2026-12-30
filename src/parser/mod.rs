@@ -21,12 +21,41 @@ pub fn parse_with_options(
     Parser::new(tokens, options.max_parse_depth).parse_program()
 }
 
+/// Completes open conditionals in a debug prefix without executing the source.
+/// Open loops, functions, types and incomplete expressions remain errors.
+pub fn complete_debug_prefix(prefix: &str) -> Option<String> {
+    if prefix.trim().is_empty() {
+        return Some(String::new());
+    }
+    let tokens = lex(prefix).ok()?;
+    let mut parser = Parser::new(tokens, ExecutionOptions::default().max_parse_depth);
+    parser.debug_prefix = true;
+    parser.parse_program().ok()?;
+    let mut completed = prefix.to_owned();
+    for _ in 0..parser.closed_conditionals {
+        if !completed.ends_with(['\n', '\r']) {
+            completed.push('\n');
+        }
+        completed.push_str("fim\n");
+    }
+    parse(&completed).ok()?;
+    Some(completed)
+}
+
+pub(crate) fn begins_expression_continuation(kind: &TokenKind) -> bool {
+    matches!(kind, TokenKind::Operator(operator) if matches!(operator.as_str(), "+" | "-" | "*" | "/" | "^" | "==" | "<>" | "<" | "<=" | ">" | ">=" | "::"))
+        || matches!(kind, TokenKind::Symbol('.' | '(' | '['))
+        || matches!(kind, TokenKind::Identifier(word) if matches!(word.as_str(), "e" | "ou" | "div" | "mod" | "formato"))
+}
+
 struct Parser {
     tokens: Vec<Token>,
     index: usize,
     next_id: u32,
     depth: usize,
     max_depth: usize,
+    debug_prefix: bool,
+    closed_conditionals: usize,
 }
 
 mod declarations;
@@ -53,10 +82,12 @@ impl Parser {
             next_id,
             depth: 0,
             max_depth: max_depth.max(1),
+            debug_prefix: false,
+            closed_conditionals: 0,
         }
     }
 
-    fn parse_program(mut self) -> Result<Program, Vec<Diagnostic>> {
+    fn parse_program(&mut self) -> Result<Program, Vec<Diagnostic>> {
         let start = self.current().span.start;
         let statements = self.parse_block_until(&[])?;
         let end = self.current().span.end;
@@ -110,11 +141,7 @@ impl Parser {
         ) {
             next += 1;
         }
-        if self.token_at(next, |kind| {
-            matches!(kind, TokenKind::Operator(operator) if matches!(operator.as_str(), "+" | "-" | "*" | "/" | "^" | "==" | "<>" | "<" | "<=" | ">" | ">=" | "::"))
-                || matches!(kind, TokenKind::Symbol('.' | '(' | '['))
-                || matches!(kind, TokenKind::Identifier(word) if matches!(word.as_str(), "e" | "ou" | "div" | "mod" | "formato"))
-        }) {
+        if self.token_at(next, begins_expression_continuation) {
             self.skip_newlines();
         }
     }
@@ -144,6 +171,15 @@ impl Parser {
             Some(self.advance().clone())
         } else {
             None
+        }
+    }
+
+    fn expect_conditional_end(&mut self) -> Result<Token, Vec<Diagnostic>> {
+        if self.debug_prefix && self.is_eof() {
+            self.closed_conditionals += 1;
+            Ok(self.current().clone())
+        } else {
+            self.expect_keyword("fim")
         }
     }
 
@@ -210,9 +246,10 @@ impl Parser {
     }
 
     fn advance(&mut self) -> &Token {
-        if !self.is_eof() {
-            self.index += 1;
+        if self.is_eof() {
+            return self.current();
         }
+        self.index += 1;
         self.previous()
     }
 

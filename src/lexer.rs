@@ -1,4 +1,6 @@
 use crate::{Diagnostic, DiagnosticKind, SourceLocation, SourceSpan};
+use std::cell::Cell;
+use std::ops::Range;
 
 /// A lexical unit from a Potigol source file.
 #[derive(Clone, Debug, PartialEq)]
@@ -29,6 +31,10 @@ struct Scanner<'a> {
     column: usize,
     byte_offset: usize,
     tokens: Vec<Token>,
+    editor_recovery: bool,
+    cancelled: Option<&'a dyn Fn() -> bool>,
+    next_check: Cell<usize>,
+    stopped: Cell<bool>,
 }
 
 impl<'a> Scanner<'a> {
@@ -40,59 +46,16 @@ impl<'a> Scanner<'a> {
             column: 1,
             byte_offset: 0,
             tokens: Vec::new(),
+            editor_recovery: false,
+            cancelled: None,
+            next_check: Cell::new(0),
+            stopped: Cell::new(false),
         }
     }
 
     fn scan(mut self) -> Result<Vec<Token>, Vec<Diagnostic>> {
-        while let Some(character) = self.current() {
-            if matches!(character, ' ' | '\t') {
-                self.skip_horizontal_whitespace();
-                continue;
-            }
-            let start = self.location();
-            match character {
-                '\n' => {
-                    self.advance();
-                    self.push(TokenKind::Newline, start);
-                }
-                '\r' if self.peek(1) == Some('\n') => {
-                    self.advance();
-                    self.push(TokenKind::Newline, start);
-                }
-                '\r' => {
-                    self.advance();
-                }
-                '#' => self.skip_comment(start)?,
-                '"' => self.scan_string(start)?,
-                '\'' => self.scan_character(start)?,
-                character if is_identifier_start(character) => self.scan_identifier(start),
-                character if character.is_ascii_digit() => self.scan_number(start)?,
-                '.' if self.peek(1).is_some_and(|next| next.is_ascii_digit()) => {
-                    self.scan_number(start)?;
-                }
-                '(' | ')' | '[' | ']' | '{' | '}' | ',' | ':' | '.' => {
-                    if let Some(operator) = self.scan_compound_operator() {
-                        self.push(TokenKind::Operator(operator), start);
-                    } else {
-                        let symbol = self.advance().unwrap_or(character);
-                        self.push(TokenKind::Symbol(symbol), start);
-                    }
-                }
-                '+' | '-' | '*' | '/' | '\\' | '^' | '%' | '=' | '<' | '>' | '!' | '&' | '|'
-                | '~' => {
-                    let operator = self
-                        .scan_compound_operator()
-                        .unwrap_or_else(|| self.advance().unwrap_or(character).to_string());
-                    self.push(TokenKind::Operator(operator), start);
-                }
-                other => {
-                    return Err(vec![self.error(
-                        DiagnosticKind::Lexical,
-                        format!("caractere inválido: '{other}'"),
-                        start,
-                    )]);
-                }
-            }
+        while self.current().is_some() {
+            self.scan_token()?;
         }
 
         let location = self.location();
@@ -104,6 +67,84 @@ impl<'a> Scanner<'a> {
             },
         });
         Ok(self.tokens)
+    }
+
+    fn scan_token(&mut self) -> Result<(), Vec<Diagnostic>> {
+        let Some(character) = self.current() else {
+            return Ok(());
+        };
+        if matches!(character, ' ' | '\t') {
+            self.skip_horizontal_whitespace();
+            return Ok(());
+        }
+        let start = self.location();
+        match character {
+            '\n' => {
+                self.advance();
+                self.push(TokenKind::Newline, start);
+            }
+            '\r' if self.peek(1) == Some('\n') => {
+                self.advance();
+                self.push(TokenKind::Newline, start);
+            }
+            '\r' => {
+                self.advance();
+            }
+            '#' => self.skip_comment(start)?,
+            '"' => self.scan_string(start)?,
+            '\'' => self.scan_character(start)?,
+            character if is_identifier_start(character) => self.scan_identifier(start),
+            character if character.is_ascii_digit() => self.scan_number(start)?,
+            '.' if self.peek(1).is_some_and(|next| next.is_ascii_digit()) => {
+                self.scan_number(start)?;
+            }
+            '(' | ')' | '[' | ']' | '{' | '}' | ',' | ':' | '.' => {
+                if let Some(operator) = self.scan_compound_operator() {
+                    self.push(TokenKind::Operator(operator), start);
+                } else {
+                    let symbol = self.advance().unwrap_or(character);
+                    self.push(TokenKind::Symbol(symbol), start);
+                }
+            }
+            '+' | '-' | '*' | '/' | '\\' | '^' | '%' | '=' | '<' | '>' | '!' | '&' | '|' | '~' => {
+                let operator = self
+                    .scan_compound_operator()
+                    .unwrap_or_else(|| self.advance().unwrap_or(character).to_string());
+                self.push(TokenKind::Operator(operator), start);
+            }
+            other => {
+                return Err(vec![self.error(
+                    DiagnosticKind::Lexical,
+                    format!("caractere inválido: '{other}'"),
+                    start,
+                )]);
+            }
+        }
+        Ok(())
+    }
+
+    fn scan_for_editor(mut self) -> Vec<Token> {
+        while let Some(character) = self.current() {
+            let start = self.location();
+            let before = self.tokens.len();
+            if self.scan_token().is_err() {
+                if self.index == start.byte_offset {
+                    self.advance_raw();
+                }
+                if self.tokens.len() == before && character != '#' {
+                    self.push(TokenKind::Symbol('\0'), start);
+                }
+            }
+        }
+        let location = self.location();
+        self.tokens.push(Token {
+            kind: TokenKind::Eof,
+            span: SourceSpan {
+                start: location,
+                end: location,
+            },
+        });
+        self.tokens
     }
 
     fn scan_identifier(&mut self, start: SourceLocation) {
@@ -173,6 +214,22 @@ impl<'a> Scanner<'a> {
 
     fn scan_character(&mut self, start: SourceLocation) -> Result<(), Vec<Diagnostic>> {
         self.advance();
+        if self.editor_recovery {
+            while let Some(character) = self.current() {
+                if matches!(character, '\n' | '\r') {
+                    break;
+                }
+                self.advance();
+                if character == '\'' {
+                    return Ok(());
+                }
+            }
+            return Err(vec![self.error(
+                DiagnosticKind::Lexical,
+                "literal de caractere não terminado",
+                start,
+            )]);
+        }
         let value = match self.current() {
             Some('\n' | '\r') | None => {
                 return Err(vec![self.error(
@@ -237,7 +294,7 @@ impl<'a> Scanner<'a> {
                         start,
                     )]);
                 };
-                if !matches!(escaped, '"' | '\\') {
+                if !matches!(escaped, '"' | '\\') && !self.editor_recovery {
                     return Err(vec![self.error(
                         DiagnosticKind::Lexical,
                         "escape inválido em texto",
@@ -336,7 +393,7 @@ impl<'a> Scanner<'a> {
                         start,
                     )]);
                 };
-                if !matches!(escaped, '"' | '\\') {
+                if !matches!(escaped, '"' | '\\') && !self.editor_recovery {
                     return Err(vec![self.error(
                         DiagnosticKind::Lexical,
                         "escape inválido em texto interpolado",
@@ -459,6 +516,18 @@ impl<'a> Scanner<'a> {
     }
 
     fn current(&self) -> Option<char> {
+        if self.stopped.get() {
+            return None;
+        }
+        if let Some(cancelled) = self.cancelled
+            && self.index >= self.next_check.get()
+        {
+            if cancelled() {
+                self.stopped.set(true);
+                return None;
+            }
+            self.next_check.set(self.index.saturating_add(4096));
+        }
         self.source.get(self.index..)?.chars().next()
     }
 
@@ -516,6 +585,10 @@ impl<'a> Scanner<'a> {
     }
 }
 
+pub(crate) fn lex_for_editor(source: &str) -> Vec<Token> {
+    Scanner::new(source).scan_for_editor()
+}
+
 /// Converts Potigol source into tokens with one-based source locations.
 pub fn lex(source: &str) -> Result<Vec<Token>, Vec<Diagnostic>> {
     Scanner::new(source).scan()
@@ -552,4 +625,50 @@ fn is_identifier_continue(character: char) -> bool {
 
 fn is_accent(character: char) -> bool {
     ('\u{00a1}'..='\u{fffc}').contains(&character)
+}
+
+/// Visits lexical regions using the same literal and comment scanners as `lex`.
+pub(crate) fn visit_regions(
+    source: &str,
+    cancelled: &dyn Fn() -> bool,
+    mut visit: impl FnMut(Range<usize>, bool, bool),
+) -> bool {
+    let mut scanner = Scanner::new(source);
+    scanner.editor_recovery = true;
+    scanner.cancelled = Some(cancelled);
+    while let Some(character) = scanner.current() {
+        let start = scanner.location();
+        let (literal, closed) = match character {
+            '"' => (true, scanner.scan_string(start).is_ok()),
+            '\'' => (true, scanner.scan_character(start).is_ok()),
+            '#' => (false, scanner.skip_comment(start).is_ok()),
+            _ => {
+                scanner.advance_raw();
+                continue;
+            }
+        };
+        if scanner.index == start.byte_offset {
+            scanner.advance_raw();
+        }
+        if scanner.index > start.byte_offset {
+            visit(start.byte_offset..scanner.index, literal, closed);
+        }
+        scanner.tokens.clear();
+    }
+    !scanner.stopped.get() && !cancelled()
+}
+
+pub(crate) fn lex_for_editor_cancelled(
+    source: &str,
+    cancelled: &dyn Fn() -> bool,
+) -> Option<Vec<Token>> {
+    let mut lexer = Scanner::new(source);
+    lexer.cancelled = Some(cancelled);
+    lexer.editor_recovery = true;
+    let tokens = lexer.scan_for_editor();
+    (!cancelled()
+        && tokens
+            .last()
+            .is_some_and(|token| token.span.start.byte_offset == source.len()))
+    .then_some(tokens)
 }

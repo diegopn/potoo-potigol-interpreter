@@ -87,9 +87,10 @@ impl Parser {
         self.token_at(
             index,
             |kind| matches!(kind, TokenKind::Identifier(word) if word == "fim"),
-        ) && self.tokens[index + 1..]
-            .iter()
-            .any(|token| matches!(&token.kind, TokenKind::Identifier(word) if word == "fim"))
+        ) && (self.depth == 1
+            || self.tokens[index + 1..]
+                .iter()
+                .any(|token| matches!(&token.kind, TokenKind::Identifier(word) if word == "fim")))
     }
 
     pub(super) fn function_signature_end(&self, start: usize) -> Option<usize> {

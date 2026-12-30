@@ -368,12 +368,9 @@ impl<'a> Interpreter<'a> {
                 };
                 let class_name = object.borrow().class_name.clone();
                 let mutable = self
-                    .classes
-                    .get(&class_name)
-                    .and_then(|declaration| {
-                        declaration.fields.iter().find(|field| field.name == *name)
-                    })
-                    .is_some_and(|field| field.mutable);
+                    .effective_type_fields(&class_name)?
+                    .iter()
+                    .any(|field| field.name == *name && field.mutable);
                 if !mutable {
                     return Err(vec![
                         self.error(format!("atributo '{name}' é imutável"), target.span),

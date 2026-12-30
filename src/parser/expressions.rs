@@ -56,6 +56,9 @@ impl Parser {
                 ]);
             }
             self.advance();
+            if matches!(&self.current().kind, TokenKind::Operator(op) if op == "+" || op == "-") {
+                return Err(vec![self.error_here("use parênteses ao aplicar sinal após um operador binário, por exemplo 3 + (-2)")]);
+            }
             let next_minimum = if right_associative {
                 precedence
             } else {
@@ -249,10 +252,11 @@ impl Parser {
             let span = SourceSpan { start, end };
             return Ok(self.expr(span, ExprKind::Lambda { parameters, body }));
         }
-        let first = self.parse_expression(0)?;
+        let mut first = self.parse_expression(0)?;
         if self.consume_symbol(',').is_none() {
             self.skip_newlines();
-            self.expect_symbol(')')?;
+            let end = self.expect_symbol(')')?.span.end;
+            first.span = SourceSpan { start, end };
             return Ok(first);
         }
         let mut elements = vec![first];
@@ -408,7 +412,7 @@ impl Parser {
             self.skip_newlines();
             let else_start = self.current().span.start;
             let statements = self.parse_block_until_mode(&["fim"], true)?;
-            let end = self.expect_keyword("fim")?.span.end;
+            let end = self.expect_conditional_end()?.span.end;
             (
                 Some(Block {
                     id: self.id(),
@@ -421,7 +425,7 @@ impl Parser {
                 end,
             )
         } else {
-            let end = self.expect_keyword("fim")?.span.end;
+            let end = self.expect_conditional_end()?.span.end;
             (None, end)
         };
         let then_branch = Block {

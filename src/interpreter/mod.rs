@@ -35,3 +35,17 @@ use jerimum::*;
 use state::{Flow, Interpreter, JerimumDrawCommand, JerimumDrawItem, RuntimeResult, TailOutcome};
 pub use state::{execute, execute_with_options};
 use text::*;
+
+/// The type and shape requested by a native input function.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EditorInputKind {
+    Scalar(DataType),
+    List(DataType),
+}
+
+/// Returns the same input type used by execution.
+pub fn editor_input_kind(name: &str) -> Option<EditorInputKind> {
+    input_data_type(name)
+        .map(EditorInputKind::Scalar)
+        .or_else(|| input_list_data_type(name).map(EditorInputKind::List))
+}

@@ -61,3 +61,30 @@ fn reports_source_diagnostics_with_a_failure_status() {
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("1:1"));
 }
+
+#[test]
+fn reports_closed_input_in_portuguese() {
+    let output = run("valor = leia_inteiro", "");
+    assert!(!output.status.success());
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert!(error.contains("entrada padrão encerrada"), "{error}");
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn reports_a_failed_output_device() {
+    let unique = NEXT_TEMP_FILE.fetch_add(1, Ordering::Relaxed);
+    let path = std::env::temp_dir().join(format!(
+        "potoo-potigol-full-{}-{unique}.poti",
+        std::process::id()
+    ));
+    fs::write(&path, "escreva \"hello\"").unwrap();
+    let output = Command::new(CLI)
+        .arg(&path)
+        .stdout(fs::File::options().write(true).open("/dev/full").unwrap())
+        .output()
+        .unwrap();
+    fs::remove_file(path).unwrap();
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("falha na saída"));
+}

@@ -119,10 +119,15 @@ fn jerimum_companions_aliases_and_public_case_class_fields_work() {
     )
     .unwrap();
 
+    let mut lines = io.output.lines();
+    assert_eq!(lines.next(), Some("255"));
     assert_eq!(
-        io.output,
-        "255\nsprites.png;4;100;4;2;18;efeito.wav;fundo.wav\n0\n0\n0\n0\n"
+        lines.next(),
+        Some("sprites.png;4;100;4;2;18;efeito.wav;fundo.wav")
     );
+    let times: Vec<u128> = lines.map(|line| line.parse().unwrap()).collect();
+    assert_eq!(times.len(), 4);
+    assert!(times.windows(2).all(|pair| pair[0] <= pair[1]));
     assert_eq!(
         io.requests
             .iter()
