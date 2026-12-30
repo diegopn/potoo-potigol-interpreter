@@ -25,10 +25,6 @@ jobs:
             target: x86_64-unknown-linux-gnu
           - runner: windows-2025
             target: x86_64-pc-windows-msvc
-          - runner: macos-15-intel
-            target: x86_64-apple-darwin
-          - runner: macos-15
-            target: aarch64-apple-darwin
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
@@ -95,7 +91,7 @@ jobs:
           tag="${GITHUB_REF_NAME}"
           cd release-assets
           sha256sum *.tar.gz *.zip > SHA256SUMS
-          notes="Release $tag for the documented Potigol 1.0.0-RC2 language core and standalone CLI. Native builds for Linux x86_64 GNU, Windows x86_64 MSVC, Intel macOS x86_64, and Apple silicon arm64 macOS. Each archive contains the executable and LICENSE. The CLI provides standard input/output but no interactive debugger. Jerimum graphics, audio, window, keyboard, mouse, and file services are unavailable in the standalone runner and require a host implementation. See README.md for compatibility boundaries; verify downloads with SHA256SUMS. GitHub source snapshots are separate from these binary packages."
+          notes="Release $tag for the documented Potigol 1.0.0-RC2 language core and standalone CLI. Native builds for Linux x86_64 GNU, Windows x86_64 MSVC. Each archive contains the executable and LICENSE. The CLI provides standard input/output but no interactive debugger. Jerimum graphics, audio, window, keyboard, mouse, and file services are unavailable in the standalone runner and require a host implementation. See README.md for compatibility boundaries; verify downloads with SHA256SUMS. GitHub source snapshots are separate from these binary packages."
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" *.tar.gz *.zip SHA256SUMS \
               --repo "$GITHUB_REPOSITORY" \
