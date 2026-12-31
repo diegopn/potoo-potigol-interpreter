@@ -57,23 +57,16 @@ impl Environment {
             name: &str,
             clone_binding: &mut impl FnMut(&Binding) -> Result<Binding, E>,
         ) -> Result<Option<Binding>, E> {
-            let (binding, parent) = {
+            let parent = {
                 let environment = environment.borrow();
-                (
-                    environment
-                        .values
-                        .get(name)
-                        .map(&mut *clone_binding)
-                        .transpose()?,
-                    environment.parent.clone(),
-                )
+                if let Some(binding) = environment.values.get(name) {
+                    return clone_binding(binding).map(Some);
+                }
+                environment.parent.clone()
             };
-            match binding {
-                Some(binding) => Ok(Some(binding)),
-                None => match parent {
-                    Some(parent) => lookup(&parent, name, clone_binding),
-                    None => Ok(None),
-                },
+            match parent {
+                Some(parent) => lookup(&parent, name, clone_binding),
+                None => Ok(None),
             }
         }
 
@@ -90,14 +83,14 @@ impl Environment {
             name: &str,
             inspect: &mut impl FnMut(&Binding) -> T,
         ) -> Option<T> {
-            let (binding, parent) = {
+            let parent = {
                 let environment = environment.borrow();
-                (
-                    environment.values.get(name).map(&mut *inspect),
-                    environment.parent.clone(),
-                )
+                if let Some(binding) = environment.values.get(name) {
+                    return Some(inspect(binding));
+                }
+                environment.parent.clone()
             };
-            binding.or_else(|| parent.and_then(|parent| inspect_chain(&parent, name, inspect)))
+            parent.and_then(|parent| inspect_chain(&parent, name, inspect))
         }
 
         inspect_chain(environment, name, &mut inspect)

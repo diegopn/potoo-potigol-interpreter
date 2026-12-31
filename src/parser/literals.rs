@@ -64,6 +64,8 @@ impl Parser {
         let mut parts = Vec::new();
         let mut text = String::new();
         let mut byte = 0usize;
+        let mut location_byte = 0usize;
+        let mut location = string_content_location(token_span.start, 1, "");
         while byte < raw.len() {
             let character = raw[byte..]
                 .chars()
@@ -132,9 +134,10 @@ impl Parser {
                 ]);
             }
             let expression_end = byte - 1;
-            let embedded = raw[expression_start..expression_end].to_owned();
-            let base = string_content_location(token_span.start, 1, &raw[..expression_start]);
-            let expression = self.parse_embedded_expression(&embedded, base)?;
+            let embedded = &raw[expression_start..expression_end];
+            location = string_content_location(location, 0, &raw[location_byte..expression_start]);
+            location_byte = expression_start;
+            let expression = self.parse_embedded_expression(embedded, location)?;
             parts.push(StringPart::Expression(expression));
         }
         if !text.is_empty() || parts.is_empty() {

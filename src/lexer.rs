@@ -148,28 +148,25 @@ impl<'a> Scanner<'a> {
     }
 
     fn scan_identifier(&mut self, start: SourceLocation) {
-        let mut value = String::new();
         while self.current().is_some_and(is_identifier_continue) {
-            value.push(self.advance().unwrap_or_default());
+            self.advance();
         }
+        let value = self.source[start.byte_offset..self.index].to_owned();
         self.push(TokenKind::Identifier(value), start);
     }
 
     fn scan_number(&mut self, start: SourceLocation) -> Result<(), Vec<Diagnostic>> {
-        let mut raw = String::new();
         let mut is_real = false;
-
         if self.current() == Some('.') {
             is_real = true;
-            raw.push(self.advance().unwrap_or('.'));
+            self.advance();
         }
         while self
             .current()
             .is_some_and(|character| character.is_ascii_digit())
         {
-            raw.push(self.advance().unwrap_or_default());
+            self.advance();
         }
-
         if !is_real
             && self.current() == Some('.')
             && self
@@ -177,15 +174,15 @@ impl<'a> Scanner<'a> {
                 .is_some_and(|character| character.is_ascii_digit())
         {
             is_real = true;
-            raw.push(self.advance().unwrap_or('.'));
+            self.advance();
             while self
                 .current()
                 .is_some_and(|character| character.is_ascii_digit())
             {
-                raw.push(self.advance().unwrap_or_default());
+                self.advance();
             }
         }
-
+        let raw = &self.source[start.byte_offset..self.index];
         if is_real {
             match raw.parse::<f64>() {
                 Ok(value) if value.is_finite() => self.push(TokenKind::Real(value), start),
@@ -437,16 +434,19 @@ impl<'a> Scanner<'a> {
     }
 
     fn scan_compound_operator(&mut self) -> Option<String> {
-        const OPERATORS: [&str; 7] = ["::", ":=", "=>", "<=", ">=", "<>", "=="];
-        for operator in OPERATORS {
-            if self.matches(operator) {
-                for _ in operator.chars() {
-                    self.advance();
-                }
-                return Some(operator.to_owned());
-            }
-        }
-        None
+        let operator = match self.source.as_bytes().get(self.index..self.index + 2)? {
+            b"::" => "::",
+            b":=" => ":=",
+            b"=>" => "=>",
+            b"<=" => "<=",
+            b">=" => ">=",
+            b"<>" => "<>",
+            b"==" => "==",
+            _ => return None,
+        };
+        self.advance();
+        self.advance();
+        Some(operator.to_owned())
     }
 
     fn skip_comment(&mut self, start: SourceLocation) -> Result<(), Vec<Diagnostic>> {
@@ -496,12 +496,6 @@ impl<'a> Scanner<'a> {
 
     fn is_triple_quote(&self) -> bool {
         self.current() == Some('"') && self.peek(1) == Some('"') && self.peek(2) == Some('"')
-    }
-
-    fn matches(&self, text: &str) -> bool {
-        self.source
-            .get(self.index..)
-            .is_some_and(|remaining| remaining.starts_with(text))
     }
 
     fn skip_horizontal_whitespace(&mut self) {

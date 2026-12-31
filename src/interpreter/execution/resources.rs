@@ -134,6 +134,22 @@ impl<'a> Interpreter<'a> {
         copies: usize,
         span: SourceSpan,
     ) -> RuntimeResult<()> {
+        // These values have no cloned collection payload or elements.
+        if matches!(
+            value,
+            Value::Integer(_)
+                | Value::Real(_)
+                | Value::Character(_)
+                | Value::Logical(_)
+                | Value::Nothing
+                | Value::Option(None)
+                | Value::MutableList(_)
+                | Value::Function(_)
+                | Value::Object(_)
+                | Value::JerimumObject(_)
+        ) {
+            return Ok(());
+        }
         let bytes = value_clone_bytes(value)
             .and_then(|bytes| bytes.checked_mul(copies))
             .ok_or_else(|| vec![self.error("limite de memória de coleções excedido", span)])?;

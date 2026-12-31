@@ -51,6 +51,17 @@ impl<'a> Interpreter<'a> {
         value: Value,
         mutable: bool,
     ) -> RuntimeResult<()> {
+        if let PatternKind::Binding(name) = &pattern.kind {
+            let value = self.copy_value(&value, pattern.span)?;
+            let value = if let Some(expected) = self.type_info.node_types.get(&pattern.id) {
+                let expected = expected.clone();
+                self.coerce_value(value, &expected, pattern.span)?
+            } else {
+                value
+            };
+            return Environment::define(&self.environment, name.clone(), value, mutable)
+                .map_err(|message| vec![self.error(message, pattern.span)]);
+        }
         let value = self.broadcast_pattern_value(pattern, value)?;
         let mut bindings = Vec::new();
         if !self.collect_pattern_bindings(pattern, &value, &mut bindings)? {
@@ -182,9 +193,13 @@ impl<'a> Interpreter<'a> {
         node: NodeId,
         span: SourceSpan,
     ) -> RuntimeResult<Value> {
-        let Some(expected) = self.type_info.node_types.get(&node).cloned() else {
+        let Some(expected) = self.type_info.node_types.get(&node) else {
             return Ok(value);
         };
+        if !runtime_needs_coercion(&value, expected) {
+            return Ok(value);
+        }
+        let expected = expected.clone();
         self.coerce_value(value, &expected, span)
     }
 

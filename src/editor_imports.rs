@@ -51,10 +51,22 @@ pub fn editor_jerimum_members(source: &str, cursor: usize, owner: &str) -> &'sta
     let prefix = &source[..byte];
     let mut imported = false;
     let tokens = lex_for_editor(prefix);
-    for token in tokens
-        .iter()
-        .filter(|token| matches!(&token.kind, TokenKind::Identifier(name) if name == "use"))
-    {
+    // A prefix without a possible Jerimum path cannot contain that import.
+    // Keep escaped strings as candidates and let the parser decode them.
+    let Some(path) = tokens.iter().find(|token| {
+        matches!(&token.kind, TokenKind::String(path) if path == "jerimum" || path.contains('\\'))
+    }) else {
+        return &[];
+    };
+    // The existing prefix checks end at the next '\n'. Earlier lines cannot
+    // include this path, even when a use and its path share a line.
+    let first_line = prefix[..path.span.start.byte_offset]
+        .rfind('\n')
+        .map_or(0, |newline| newline + 1);
+    for token in tokens.iter().filter(|token| {
+        token.span.start.byte_offset >= first_line
+            && matches!(&token.kind, TokenKind::Identifier(name) if name == "use")
+    }) {
         let Some(line_end) = prefix[token.span.start.byte_offset..].find('\n') else {
             continue;
         };

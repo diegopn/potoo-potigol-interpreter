@@ -53,45 +53,38 @@ impl Checker {
     }
 
     pub(super) fn resolve_type_info(&mut self) {
-        self.info.node_types = self
-            .info
-            .node_types
-            .clone()
-            .into_iter()
-            .map(|(node, value_type)| (node, self.resolve(value_type)))
-            .collect();
-        self.info.functions = self
-            .info
-            .functions
-            .clone()
-            .into_iter()
-            .map(|(name, signature)| {
-                (
-                    name,
-                    FunctionSignature {
-                        parameters: signature
-                            .parameters
-                            .into_iter()
-                            .map(|ty| self.resolve(ty))
-                            .collect(),
-                        return_type: self.resolve(signature.return_type),
-                    },
-                )
-            })
-            .collect();
+        let mut node_types = std::mem::take(&mut self.info.node_types);
+        for value_type in node_types.values_mut() {
+            *value_type = self.resolve(std::mem::replace(value_type, ValueType::Nothing));
+        }
+        self.info.node_types = node_types;
+        let mut functions = std::mem::take(&mut self.info.functions);
+        for signature in functions.values_mut() {
+            signature.parameters = std::mem::take(&mut signature.parameters)
+                .into_iter()
+                .map(|ty| self.resolve(ty))
+                .collect();
+            signature.return_type = self.resolve(std::mem::replace(
+                &mut signature.return_type,
+                ValueType::Nothing,
+            ));
+        }
+        self.info.functions = functions;
         let mut classes = std::mem::take(&mut self.info.classes);
         for class in classes.values_mut() {
             for field in &mut class.fields {
-                field.value_type = self.resolve(field.value_type.clone());
+                field.value_type =
+                    self.resolve(std::mem::replace(&mut field.value_type, ValueType::Nothing));
             }
             for method in class.methods.values_mut() {
-                method.parameters = method
-                    .parameters
-                    .iter()
-                    .cloned()
+                method.parameters = std::mem::take(&mut method.parameters)
+                    .into_iter()
                     .map(|ty| self.resolve(ty))
                     .collect();
-                method.return_type = self.resolve(method.return_type.clone());
+                method.return_type = self.resolve(std::mem::replace(
+                    &mut method.return_type,
+                    ValueType::Nothing,
+                ));
             }
         }
         self.info.classes = classes;

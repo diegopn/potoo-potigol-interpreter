@@ -1444,3 +1444,40 @@ escreva selecionarValor(0)
     );
     assert!(run("retorne 1", &[]).is_err());
 }
+
+#[test]
+fn range_iteration_handles_empty_ranges_and_limit_order() {
+    let io = run(
+        "a = para i de 3 até 1 passo 1 gere i fim\nb = para i de 5 até 0 passo -2 gere i fim\nescreva \"{a} {b}\"",
+        &[],
+    )
+    .unwrap();
+    assert_eq!(io.output, "[] [5, 3, 1]\n");
+
+    let options = ExecutionOptions {
+        max_collection_elements: 1,
+        max_collection_bytes: 1,
+        ..ExecutionOptions::default()
+    };
+    let errors = execute_with_options(
+        "itens = para i de 1 até 3 gere i fim",
+        &mut TestIo::default(),
+        options,
+    )
+    .unwrap_err();
+    assert!(errors[0].message.contains("limite de memória de coleções"));
+}
+
+#[test]
+fn simple_loop_bindings_preserve_shadowing_and_scalar_types() {
+    let source = "var soma := 0\ni = 99\npara i de 1 até 4 faça\n soma := soma + i\nfim\nescreva soma\nescreva i";
+    let mut io = TestIo::default();
+    execute(source, &mut io).expect("loop bindings should execute");
+    assert_eq!(io.output, "10\n99\n");
+}
+
+#[test]
+fn pi_constant_respects_case_and_shadowing() {
+    let io = run("escreva pi\nescreva PI\npi = 3\nescreva pi", &[]).unwrap();
+    assert_eq!(io.output, "3.141592653589793\n3.141592653589793\n3\n");
+}

@@ -50,6 +50,8 @@ pub(crate) fn begins_expression_continuation(kind: &TokenKind) -> bool {
 
 struct Parser {
     tokens: Vec<Token>,
+    last_fim_index: Option<usize>,
+    last_equals_index: Option<usize>,
     index: usize,
     next_id: u32,
     depth: usize,
@@ -76,8 +78,16 @@ impl Parser {
     }
 
     fn with_next_id(tokens: Vec<Token>, max_depth: usize, next_id: u32) -> Self {
+        let last_fim_index = tokens
+            .iter()
+            .rposition(|token| matches!(&token.kind, TokenKind::Identifier(word) if word == "fim"));
+        let last_equals_index = tokens.iter().rposition(
+            |token| matches!(&token.kind, TokenKind::Operator(operator) if operator == "="),
+        );
         Self {
             tokens,
+            last_fim_index,
+            last_equals_index,
             index: 0,
             next_id,
             depth: 0,

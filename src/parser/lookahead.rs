@@ -63,9 +63,7 @@ impl Parser {
                 )
             })
         {
-            return self.tokens[index..]
-                .iter()
-                .any(|token| matches!(&token.kind, TokenKind::Identifier(word) if word == "fim"));
+            return self.last_fim_index.is_some_and(|last| last >= index);
         }
         false
     }
@@ -87,10 +85,7 @@ impl Parser {
         self.token_at(
             index,
             |kind| matches!(kind, TokenKind::Identifier(word) if word == "fim"),
-        ) && (self.depth == 1
-            || self.tokens[index + 1..]
-                .iter()
-                .any(|token| matches!(&token.kind, TokenKind::Identifier(word) if word == "fim")))
+        ) && (self.depth == 1 || self.last_fim_index.is_some_and(|last| last > index))
     }
 
     pub(super) fn function_signature_end(&self, start: usize) -> Option<usize> {
@@ -122,6 +117,9 @@ impl Parser {
     }
 
     pub(super) fn looks_like_immutable_binding(&self) -> bool {
+        if self.last_equals_index.is_none_or(|last| last < self.index) {
+            return false;
+        }
         if let TokenKind::Identifier(word) = &self.current().kind
             && is_reserved_keyword(word)
         {
