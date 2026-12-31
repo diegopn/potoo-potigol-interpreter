@@ -143,6 +143,36 @@ impl<'a> Interpreter<'a> {
                     }
                     return Ok(Value::List(Vec::new()));
                 }
+                if indices.len() == 1
+                    && let ExprKind::Identifier(name) = &receiver.kind
+                    && let Some(ValueType::List(element)) =
+                        self.type_info.node_types.get(&receiver.id)
+                    && matches!(**element, ValueType::Integer | ValueType::Real)
+                {
+                    let element = (**element).clone();
+                    let environment = self.environment.clone();
+                    let immutable = Environment::inspect_binding(&environment, name, |binding| {
+                        !binding.mutable && matches!(binding.value, Value::List(_))
+                    })
+                    .unwrap_or(false);
+                    if immutable {
+                        // An immutable numeric list need not be copied to read one item.
+                        self.consume_step(receiver.span)?;
+                        let index_value = self.evaluate_expression(&indices[0])?;
+                        let index = self.expect_integer(&index_value, indices[0].span)?;
+                        let value = Environment::inspect_binding(&environment, name, |binding| {
+                            let Value::List(values) = &binding.value else {
+                                unreachable!("immutable list binding changed");
+                            };
+                            let index = normalize_index(index, values.len()).ok_or_else(|| {
+                                vec![self.error("índice fora dos limites", expression.span)]
+                            })?;
+                            self.copy_value(&values[index], expression.span)
+                        })
+                        .expect("immutable binding remains visible")?;
+                        return self.coerce_value(value, &element, receiver.span);
+                    }
+                }
                 let receiver = self.evaluate_expression(receiver)?;
                 if indices.len() != 1 {
                     return Err(vec![
@@ -241,6 +271,12 @@ impl<'a> Interpreter<'a> {
         }
         if let Some(data_type) = input_data_type(name) {
             return self.read_scalar(data_type, span);
+        }
+        if name.eq_ignore_ascii_case("pi") {
+            return Ok(Value::Real(std::f64::consts::PI));
+        }
+        if name.eq_ignore_ascii_case("eof") {
+            return Ok(Value::Logical(self.eof || self.io.is_eof()));
         }
         let lower = name.to_lowercase();
         match lower.as_str() {

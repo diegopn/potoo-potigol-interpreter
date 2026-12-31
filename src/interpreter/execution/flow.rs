@@ -1,5 +1,39 @@
 use super::*;
 
+pub(in crate::interpreter) enum GeneratorValues {
+    Values(std::vec::IntoIter<Value>),
+    Range {
+        next: Option<i32>,
+        end: i32,
+        step: i32,
+    },
+}
+
+impl From<Vec<Value>> for GeneratorValues {
+    fn from(values: Vec<Value>) -> Self {
+        Self::Values(values.into_iter())
+    }
+}
+
+impl Iterator for GeneratorValues {
+    type Item = Value;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        match self {
+            Self::Values(values) => values.next(),
+            Self::Range { next, end, step } => {
+                let current = (*next)?;
+                if (*step > 0 && current > *end) || (*step < 0 && current < *end) {
+                    *next = None;
+                    return None;
+                }
+                *next = current.checked_add(*step);
+                Some(Value::Integer(current))
+            }
+        }
+    }
+}
+
 impl<'a> Interpreter<'a> {
     pub(in crate::interpreter) fn new(
         io: &'a mut dyn RuntimeIo,
@@ -277,24 +311,29 @@ impl<'a> Interpreter<'a> {
     pub(in crate::interpreter) fn generator_values(
         &mut self,
         generator: &ForGenerator,
-    ) -> RuntimeResult<Vec<Value>> {
+    ) -> RuntimeResult<GeneratorValues> {
         match &generator.source {
             ForSource::Iterable(expression) => {
                 let iterable = self.evaluate_expression(expression)?;
                 if self.pending_return.is_some() {
-                    return Ok(Vec::new());
+                    return Ok(Vec::new().into());
                 }
                 match iterable {
-                    Value::List(values) => Ok(values),
+                    Value::List(values) => Ok(values.into()),
                     Value::MutableList(values) => {
                         let values = values.borrow();
                         self.copy_value_vec(&values, expression.span)
+                            .map(Into::into)
                     }
-                    Value::Tuple(values) => Ok(values),
+                    Value::Tuple(values) => Ok(values.into()),
                     Value::Text(value) => {
                         let units = utf16_units(&value);
                         self.reserve_elements(units.len(), expression.span)?;
-                        Ok(units.into_iter().map(Value::Character).collect())
+                        Ok(units
+                            .into_iter()
+                            .map(Value::Character)
+                            .collect::<Vec<_>>()
+                            .into())
                     }
                     other => Err(vec![self.error(
                         format!("{} não pode ser percorrido", other.display()),
@@ -305,18 +344,18 @@ impl<'a> Interpreter<'a> {
             ForSource::Range { start, end, step } => {
                 let start_expression = self.evaluate_expression(start)?;
                 if self.pending_return.is_some() {
-                    return Ok(Vec::new());
+                    return Ok(Vec::new().into());
                 }
                 let start_value = self.expect_integer(&start_expression, start.span)?;
                 let end_expression = self.evaluate_expression(end)?;
                 if self.pending_return.is_some() {
-                    return Ok(Vec::new());
+                    return Ok(Vec::new().into());
                 }
                 let end_value = self.expect_integer(&end_expression, end.span)?;
                 let step_value = if let Some(step) = step {
                     let step_expression = self.evaluate_expression(step)?;
                     if self.pending_return.is_some() {
-                        return Ok(Vec::new());
+                        return Ok(Vec::new().into());
                     }
                     self.expect_integer(&step_expression, step.span)?
                 } else {
@@ -327,21 +366,36 @@ impl<'a> Interpreter<'a> {
                         self.error("o passo do laço não pode ser zero", generator.span),
                     ]);
                 }
-                let mut values = Vec::new();
-                let mut current = start_value;
-                while if step_value > 0 {
-                    current <= end_value
+                let count = if (step_value > 0 && start_value <= end_value)
+                    || (step_value < 0 && start_value >= end_value)
+                {
+                    (i64::from(end_value) - i64::from(start_value)).unsigned_abs()
+                        / i64::from(step_value).unsigned_abs()
+                        + 1
                 } else {
-                    current >= end_value
-                } {
+                    0
+                };
+                // Check both limits before the body, retaining the first limit's diagnostic.
+                let count = usize::try_from(count).unwrap_or(usize::MAX);
+                let available = self
+                    .options
+                    .max_collection_elements
+                    .saturating_sub(self.allocated_elements)
+                    .min(
+                        self.options
+                            .max_collection_bytes
+                            .saturating_sub(self.allocated_collection_bytes)
+                            / std::mem::size_of::<Value>(),
+                    );
+                self.reserve_elements(count.min(available), generator.span)?;
+                if count > available {
                     self.reserve_elements(1, generator.span)?;
-                    values.push(Value::Integer(current));
-                    let Some(next) = current.checked_add(step_value) else {
-                        break;
-                    };
-                    current = next;
                 }
-                Ok(values)
+                Ok(GeneratorValues::Range {
+                    next: Some(start_value),
+                    end: end_value,
+                    step: step_value,
+                })
             }
         }
     }

@@ -38,8 +38,9 @@ impl Parser {
         let mut operator_depth = 0usize;
         loop {
             self.skip_newlines_before_continuation();
-            if let Some(postfix) = self.parse_postfix(&left)? {
-                left = postfix;
+            self.skip_newlines();
+            if self.at_symbol('(') || self.at_symbol('[') || self.at_symbol('.') {
+                left = self.parse_postfix(left)?;
                 continue;
             }
             let Some((operator, precedence, right_associative)) = self.current_binary_operator()
@@ -296,10 +297,7 @@ impl Parser {
         Ok(self.expr(SourceSpan { start, end }, ExprKind::List(elements)))
     }
 
-    pub(super) fn parse_postfix(
-        &mut self,
-        expression: &Expr,
-    ) -> Result<Option<Expr>, Vec<Diagnostic>> {
+    pub(super) fn parse_postfix(&mut self, expression: Expr) -> Result<Expr, Vec<Diagnostic>> {
         if self.consume_symbol('(').is_some() {
             let mut arguments = Vec::new();
             self.skip_newlines();
@@ -314,46 +312,46 @@ impl Parser {
                 }
             }
             let end = self.expect_symbol(')')?.span.end;
-            return Ok(Some(self.expr(
+            return Ok(self.expr(
                 SourceSpan {
                     start: expression.span.start,
                     end,
                 },
                 ExprKind::Call {
-                    callee: Box::new(expression.clone()),
+                    callee: Box::new(expression),
                     arguments,
                 },
-            )));
+            ));
         }
         if self.consume_symbol('[').is_some() {
             let index = self.parse_expression(0)?;
             let end = self.expect_symbol(']')?.span.end;
-            return Ok(Some(self.expr(
+            return Ok(self.expr(
                 SourceSpan {
                     start: expression.span.start,
                     end,
                 },
                 ExprKind::Index {
-                    receiver: Box::new(expression.clone()),
+                    receiver: Box::new(expression),
                     indices: vec![index],
                 },
-            )));
+            ));
         }
         if self.consume_symbol('.').is_some() {
             let member = self.expect_identifier()?;
             let name = self.identifier_value(&member)?;
-            return Ok(Some(self.expr(
+            return Ok(self.expr(
                 SourceSpan {
                     start: expression.span.start,
                     end: member.span.end,
                 },
                 ExprKind::Member {
-                    receiver: Box::new(expression.clone()),
+                    receiver: Box::new(expression),
                     name,
                 },
-            )));
+            ));
         }
-        Ok(None)
+        unreachable!("postfix must begin with a symbol")
     }
 
     pub(super) fn parse_conditional_expression(
@@ -540,12 +538,20 @@ impl Parser {
         ) {
             body_index += 1;
         }
-        let line_column = self.tokens[..self.index]
-            .iter()
-            .rev()
-            .take_while(|token| token.span.start.line == start.line)
-            .last()
-            .map_or(start.column, |token| token.span.start.column);
+        let line_column = if self
+            .tokens
+            .get(body_index)
+            .is_some_and(|body| body.span.start.line > start.line)
+        {
+            self.tokens[..self.index]
+                .iter()
+                .rev()
+                .take_while(|token| token.span.start.line == start.line)
+                .last()
+                .map_or(start.column, |token| token.span.start.column)
+        } else {
+            start.column
+        };
         if let Some(body) = self.tokens.get(body_index)
             && body.span.start.line > start.line
             && body.span.start.column > line_column

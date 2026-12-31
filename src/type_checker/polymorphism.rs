@@ -3,8 +3,10 @@ use super::*;
 impl Checker {
     pub(super) fn generalize(&mut self, value_type: &ValueType) -> Scheme {
         let mut variables = self.free_type_variables(value_type);
-        let environment = self.environment_free_variables();
-        variables.retain(|variable| !environment.contains(variable));
+        if !variables.is_empty() {
+            let environment = self.environment_free_variables();
+            variables.retain(|variable| !environment.contains(variable));
+        }
         Scheme {
             variables: variables.into_iter().collect(),
             value_type: self.resolve(value_type.clone()),
